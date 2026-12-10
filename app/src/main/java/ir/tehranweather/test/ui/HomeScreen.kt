@@ -189,16 +189,21 @@ private fun TopBar(state: WeatherUiState, onOpenStations: () -> Unit, onOpenAbou
 private fun Hero(state: WeatherUiState, sky: Sky, day: Boolean) {
     val s = state.snapshot
     Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        WeatherGlyph(sky, day, Modifier.size(84.dp))
-        Text(
-            Fmt.tempBare(s?.tempC),
-            color = Color.White,
-            fontFamily = Display,
-            fontSize = 132.sp,
-            lineHeight = 132.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 4.dp),
-        )
+        // Clear skies already show the sun or moon in the background; other skies get a glyph.
+        if (sky != Sky.CLEAR) WeatherGlyph(sky, day, Modifier.size(84.dp)) else Spacer(Modifier.height(40.dp))
+        Row(Modifier.padding(top = 4.dp)) {
+            Text(
+                Fmt.tempBare(s?.tempC),
+                color = Color.White,
+                fontFamily = Display,
+                fontSize = 132.sp,
+                lineHeight = 132.sp,
+                textAlign = TextAlign.Center,
+            )
+            if (s?.tempC != null) {
+                Text("°", color = Glass.accent, fontFamily = Display, fontSize = 56.sp, modifier = Modifier.padding(top = 18.dp))
+            }
+        }
         Text(s?.condition ?: "", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         if (s != null) {
             Spacer(Modifier.height(6.dp))

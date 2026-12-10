@@ -52,10 +52,10 @@ object WeatherCodes {
             t.contains("برف") -> Sky.SNOW
             t.contains("باران") || t.contains("رگبار") || t.contains("بارش") -> Sky.RAIN
             t.contains("گرد") || t.contains("غبار") || t.contains("خاک") -> Sky.DUST
-            FOG_WORD.containsMatchIn(t) -> Sky.FOG
             t.contains("صاف") && t.contains("ابر") -> Sky.PARTLY
             t.contains("نیمه") || t.contains("قسمتی") || t.contains("کمی ابر") -> Sky.PARTLY
             t.contains("ابری") || t.contains("ابر") -> Sky.CLOUDY
+            FOG_WORD.containsMatchIn(t) -> Sky.FOG
             t.contains("صاف") || t.contains("آفتاب") -> Sky.CLEAR
             else -> null
         }

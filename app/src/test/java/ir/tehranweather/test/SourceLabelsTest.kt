@@ -48,5 +48,6 @@ class SourceLabelsTest {
         assertEquals(Sky.CLEAR, WeatherCodes.sky(null, null))
         assertEquals(Sky.CLEAR, WeatherCodes.sky("صاف همراه با وزش باد", null))
         assertEquals(Sky.FOG, WeatherCodes.sky("مه صبحگاهی", null))
+        assertEquals(Sky.PARTLY, WeatherCodes.sky("کمی ابری تا نیمه ابری و مه صبحگاهی", null))
     }
 }
