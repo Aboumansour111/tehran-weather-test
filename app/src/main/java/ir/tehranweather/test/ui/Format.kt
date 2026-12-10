@@ -29,6 +29,13 @@ object UiText {
     const val NO_IRIMO_FORECAST = "پیش‌بینی هواشناسی ایران برای این ایستگاه فعلاً منتشر نشده است."
     const val NO_MODEL_FORECAST = "پیش‌بینی مدل خارجی برای این ایستگاه در دسترس نیست."
     const val STATIONS = "ایستگاه‌ها"
+    const val GREET_MORNING = "صبح بخیر"
+    const val GREET_NOON = "ظهر بخیر"
+    const val GREET_EVENING = "عصر بخیر"
+    const val GREET_NIGHT = "شب بخیر"
+    const val NOW_WEATHER = "هوای الان"
+    const val DETAILS = "جزئیات"
+    const val HOME = "خانه"
     const val SEARCH_HINT = "جستجوی ایستگاه، شهر یا استان…"
     const val FAVORITES = "علاقه‌مندی‌ها"
     const val NOT_FOUND = "ایستگاهی پیدا نشد."
@@ -44,7 +51,7 @@ object UiText {
     const val SUNSET = "غروب"
 
     val all: List<String> get() = listOf(
-        APP_NAME, SOURCE_IRIMO, SOURCE_MODEL, COMPARE, HOURLY, FORECAST, FEELS_LIKE, HUMIDITY, WIND, VISIBILITY, SUN,
+        APP_NAME, GREET_MORNING, GREET_NOON, GREET_EVENING, GREET_NIGHT, NOW_WEATHER, DETAILS, HOME, SOURCE_IRIMO, SOURCE_MODEL, COMPARE, HOURLY, FORECAST, FEELS_LIKE, HUMIDITY, WIND, VISIBILITY, SUN,
         RAIN, MAX, MIN, UPDATED, ESTIMATE, OFFLINE, LOADING, NO_DATA, RETRY, NO_IRIMO_FORECAST, NO_MODEL_FORECAST,
         STATIONS, SEARCH_HINT, FAVORITES, NOT_FOUND, ABOUT, TODAY, NOW, CHANCE, HOUR, FEELS_COLDER, FEELS_WARMER,
         FEELS_SAME, SUNRISE, SUNSET,

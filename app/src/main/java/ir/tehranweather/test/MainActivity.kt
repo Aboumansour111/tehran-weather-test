@@ -1,23 +1,10 @@
 package ir.tehranweather.test
 
-import kotlin.coroutines.cancellation.CancellationException
-import ir.tehranweather.test.ui.LocalNavScope
-import ir.tehranweather.test.ui.LocalSharedScope
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.Modifier
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
-import androidx.activity.compose.PredictiveBackHandler
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -38,7 +25,6 @@ import ir.tehranweather.test.ui.StationsScreen
 import ir.tehranweather.test.ui.WeatherTheme
 import ir.tehranweather.test.ui.WeatherViewModel
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 class MainActivity : ComponentActivity() {
     private val vm: WeatherViewModel by viewModels()
 
@@ -53,33 +39,12 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 WeatherTheme {
                     val state by vm.state.collectAsStateWithLifecycle()
-                    var backProgress by remember { mutableFloatStateOf(0f) }
-                    // Predictive back (Android 14+): the sub-screen shrinks with the gesture, then springs home.
-                    PredictiveBackHandler(enabled = state.screen != Screen.HOME) { events ->
-                        try {
-                            events.collect { backProgress = it.progress }
-                            vm.open(Screen.HOME)
-                        } catch (_: CancellationException) {
-                        } finally {
-                            backProgress = 0f
-                        }
-                    }
-                    SharedTransitionLayout {
-                    CompositionLocalProvider(LocalSharedScope provides this) {
+                    BackHandler(enabled = state.screen != Screen.HOME) { vm.open(Screen.HOME) }
                     AnimatedContent(
                         targetState = state.screen,
-                        transitionSpec = {
-                            (fadeIn(tween(260, delayMillis = 60)) + scaleIn(spring(dampingRatio = 0.8f, stiffness = 380f), initialScale = 0.96f)) togetherWith
-                                fadeOut(tween(160))
-                        },
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
                         label = "screen",
-                        modifier = Modifier.graphicsLayer {
-                            val s = 1f - 0.08f * backProgress
-                            scaleX = s
-                            scaleY = s
-                        },
                     ) { screen ->
-                        CompositionLocalProvider(LocalNavScope provides this) {
                         when (screen) {
                             Screen.HOME -> HomeScreen(
                                 state = state,
@@ -97,9 +62,6 @@ class MainActivity : ComponentActivity() {
                             )
                             Screen.ABOUT -> AboutScreen(onBack = { vm.open(Screen.HOME) })
                         }
-                    }
-                    }
-                    }
                     }
                 }
             }

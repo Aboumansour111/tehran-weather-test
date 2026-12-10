@@ -38,24 +38,21 @@ fun rememberReduceMotion(): Boolean {
 }
 
 /** Gradient stops, top to bottom. Every palette keeps white text readable. */
-fun skyPalette(sky: Sky, day: Boolean): List<Color> = if (day) when (sky) {
-    Sky.CLEAR -> listOf(Color(0xFF0E5BD8), Color(0xFF2E8CF0), Color(0xFF7CC3F7))
-    Sky.PARTLY -> listOf(Color(0xFF1F5FB8), Color(0xFF4A8BD6), Color(0xFF9CC2E6))
-    Sky.CLOUDY -> listOf(Color(0xFF41546E), Color(0xFF6A7D96), Color(0xFF9AA8B9))
-    Sky.FOG -> listOf(Color(0xFF5E6B78), Color(0xFF8C97A1), Color(0xFFB8BFC4))
-    Sky.DUST -> listOf(Color(0xFF8A5A2B), Color(0xFFB98447), Color(0xFFD9B37A))
-    Sky.RAIN -> listOf(Color(0xFF263547), Color(0xFF3E5468), Color(0xFF63798C))
-    Sky.SNOW -> listOf(Color(0xFF52708F), Color(0xFF7E9AB5), Color(0xFFB9CBDB))
-    Sky.STORM -> listOf(Color(0xFF1B1F33), Color(0xFF30344F), Color(0xFF4D4F6B))
-} else when (sky) {
-    Sky.CLEAR -> listOf(Color(0xFF050B24), Color(0xFF0F1D4A), Color(0xFF2A2F6B))
-    Sky.PARTLY -> listOf(Color(0xFF080F2C), Color(0xFF17244F), Color(0xFF34406D))
-    Sky.CLOUDY -> listOf(Color(0xFF12161F), Color(0xFF232A38), Color(0xFF3A4252))
-    Sky.FOG -> listOf(Color(0xFF1B2027), Color(0xFF2E353E), Color(0xFF4A525C))
-    Sky.DUST -> listOf(Color(0xFF2A1A10), Color(0xFF4A2E1A), Color(0xFF6E4A2A))
-    Sky.RAIN -> listOf(Color(0xFF0B121C), Color(0xFF18222F), Color(0xFF2B3747))
-    Sky.SNOW -> listOf(Color(0xFF141E2E), Color(0xFF2A3A52), Color(0xFF4B5E78))
-    Sky.STORM -> listOf(Color(0xFF07070F), Color(0xFF15152A), Color(0xFF26263F))
+fun skyPalette(sky: Sky, day: Boolean): List<Color> {
+    // Mafatih-style emerald base, gently tinted by the condition; darker toward the bottom.
+    val tint = when (sky) {
+        Sky.CLEAR -> Color(0xFF0E3B34)
+        Sky.PARTLY -> Color(0xFF103B37)
+        Sky.CLOUDY -> Color(0xFF1A3936)
+        Sky.FOG -> Color(0xFF223D3A)
+        Sky.DUST -> Color(0xFF33372A)
+        Sky.RAIN -> Color(0xFF0E3340)
+        Sky.SNOW -> Color(0xFF1B3D45)
+        Sky.STORM -> Color(0xFF0F2530)
+    }
+    val top = if (day) tint else androidx.compose.ui.graphics.lerp(tint, Color(0xFF031310), 0.45f)
+    val bottom = if (day) Color(0xFF0A2A26) else Color(0xFF051916)
+    return listOf(top, androidx.compose.ui.graphics.lerp(top, bottom, 0.55f), bottom)
 }
 
 private class Particle(val x: Float, val y: Float, val k: Int, val size: Float, val phase: Float)
@@ -187,7 +184,7 @@ fun WeatherGlyph(sky: Sky, day: Boolean, modifier: Modifier = Modifier) {
         }
         fun moonAt(c: Offset, r: Float) {
             drawCircle(Color(0xFFEFF2FF), r, c)
-            drawCircle(Color(0xFF1B2A55), r * 0.85f, Offset(c.x + r * 0.45f, c.y - r * 0.3f))
+            drawCircle(Color(0xFF0E3B34), r * 0.85f, Offset(c.x + r * 0.45f, c.y - r * 0.3f))
         }
         fun cloudAt(c: Offset, s: Float, col: Color) {
             drawCircle(col, s * 0.28f, Offset(c.x - s * 0.22f, c.y + s * 0.05f))

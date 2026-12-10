@@ -20,13 +20,13 @@ val Vazir = FontFamily(
 val Display = FontFamily(Font(R.font.lalezar_regular, FontWeight.Normal))
 
 object Glass {
-    val fill = Color.White.copy(alpha = 0.13f)
-    val fillStrong = Color.White.copy(alpha = 0.2f)
-    val stroke = Color.White.copy(alpha = 0.22f)
+    val fill = Color.White.copy(alpha = 0.08f)
+    val fillStrong = Color.White.copy(alpha = 0.14f)
+    val stroke = Color(0x40D4AF6A)
     val textDim = Color.White.copy(alpha = 0.72f)
     val textFaint = Color.White.copy(alpha = 0.5f)
-    val accent = Color(0xFFFFD27A)
-    val cool = Color(0xFF8FD3FF)
+    val accent = Color(0xFFD4AF6A)
+    val cool = Color(0xFF2BB39A)
     val model = Color(0xFFB7A6FF)
 }
 
@@ -49,8 +49,8 @@ fun WeatherTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = Glass.accent,
-            background = Color(0xFF0B1B3A),
-            surface = Color(0xFF13234A),
+            background = Color(0xFF0A2A26),
+            surface = Color(0xFF123F38),
             onSurface = Color.White,
             onBackground = Color.White,
         ),
