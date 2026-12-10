@@ -1,0 +1,48 @@
+name: Android CI
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Probe irimo.ir from the runner (informational, never fails)
+        continue-on-error: true
+        run: |
+          set +e
+          curl -sS -m 25 -o irimo.html -w "irimo http_code=%{http_code} time=%{time_total}s\n" \
+            -H "Accept-Language: fa-IR,fa;q=0.9,en;q=0.8" \
+            "https://www.irimo.ir/far/index.php?module=web_directory&wd_id=701&id=1639"
+          echo "curl exit=$?"
+          if [ -s irimo.html ]; then echo "bytes=$(wc -c < irimo.html)"; grep -o 'font-size:48px;direction:ltr">[^<]*' irimo.html | head -1; fi
+          exit 0
+      - name: Probe Open-Meteo from the runner (informational)
+        continue-on-error: true
+        run: |
+          curl -sS -m 25 -o /dev/null -w "open-meteo http_code=%{http_code} time=%{time_total}s\n" \
+            "https://api.open-meteo.com/v1/forecast?latitude=35.6892&longitude=51.3890&current=temperature_2m&timezone=Asia%2FTehran" || true
+      - name: Unit tests, lint, debug build
+        run: ./gradlew --no-daemon test lint assembleDebug
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            app/build/reports/
+            app/build/test-results/
