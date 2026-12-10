@@ -28,16 +28,6 @@ jobs:
             if [ -s "metapi_$ep.json" ]; then echo "bytes=$(wc -c < metapi_$ep.json)"; head -c 400 "metapi_$ep.json"; echo; fi
           done
           exit 0
-      - name: Probe irimo.ir HTML page from the runner (informational, never fails)
-        continue-on-error: true
-        run: |
-          set +e
-          curl -sS -m 25 -o irimo.html -w "irimo http_code=%{http_code} time=%{time_total}s\n" \
-            -H "Accept-Language: fa-IR,fa;q=0.9,en;q=0.8" \
-            "https://www.irimo.ir/far/index.php?module=web_directory&wd_id=701&id=1639"
-          echo "curl exit=$?"
-          if [ -s irimo.html ]; then echo "bytes=$(wc -c < irimo.html)"; grep -o 'font-size:48px;direction:ltr">[^<]*' irimo.html | head -1; fi
-          exit 0
       - name: Probe Open-Meteo from the runner (informational)
         continue-on-error: true
         run: |

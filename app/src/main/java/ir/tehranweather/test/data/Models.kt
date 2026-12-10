@@ -8,7 +8,7 @@ data class IrimoDay(
     val condition: String?,
     val minC: Double?,
     val maxC: Double?,
-    /** Gregorian ISO date (yyyy-MM-dd) when known (JSON API); null for the HTML page. */
+    /** Gregorian ISO date (yyyy-MM-dd). */
     val date: String? = null,
 )
 
@@ -26,15 +26,7 @@ data class IrimoCurrent(
     val visibilityM: Double?,
     val rainMm: Double?,
     val observedAt: String?,
-)
-
-@Serializable
-data class IrimoData(
-    val tempC: Double?,
-    val condition: String?,
-    val humidity: Int?,
-    val windKmh: Double?,
-    val forecast: List<IrimoDay>,
+    val windDirDeg: Int? = null,
 )
 
 @Serializable
@@ -47,6 +39,17 @@ data class DailyForecast(
 )
 
 @Serializable
+data class HourlyPoint(
+    /** Local ISO time "2026-12-10T13:00". */
+    val time: String,
+    val tempC: Double?,
+    val weatherCode: Int? = null,
+    val precipProbability: Int? = null,
+) {
+    val hour: Int get() = time.substringAfter('T').substringBefore(':').toIntOrNull() ?: 0
+}
+
+@Serializable
 data class OpenMeteoData(
     val tempC: Double?,
     val humidity: Int?,
@@ -54,15 +57,30 @@ data class OpenMeteoData(
     val weatherCode: Int?,
     val windKmh: Double?,
     val daily: List<DailyForecast>,
+    val hourly: List<HourlyPoint> = emptyList(),
+    val isDay: Boolean? = null,
+    /** "HH:mm" local, today. */
+    val sunrise: String? = null,
+    val sunset: String? = null,
 )
 
-/** IRIMO = IRIMO PWA JSON API (name kept so older caches still load), IRIMO_HTML = old station page. */
-enum class Source { IRIMO, IRIMO_HTML, OPEN_METEO }
+/** Which forecast the user is looking at. Labels are shown verbatim in the UI. */
+enum class ForecastSource(val label: String) {
+    IRIMO("سازمان هواشناسی"),
+    MODEL("مدل خارجی"),
+}
 
-/** What the screen shows; also the cached "last successful data". */
+/** One day with both forecasts side by side (either may be missing). */
+data class MergedDay(
+    val date: String,
+    val irimo: IrimoDay?,
+    val model: DailyForecast?,
+)
+
+/** What the home screen shows for one station; also the per-station offline cache. */
 @Serializable
 data class WeatherSnapshot(
-    val source: Source,
+    val stationId: String,
     val tempC: Double?,
     val feelsLikeC: Double?,
     val condition: String?,
@@ -71,37 +89,18 @@ data class WeatherSnapshot(
     val irimoForecast: List<IrimoDay>,
     val daily: List<DailyForecast>,
     val fetchedAtMillis: Long,
+    /** false = IRIMO current failed and the external model's value is shown instead. */
+    val currentFromIrimo: Boolean = true,
     val todayMinC: Double? = null,
     val todayMaxC: Double? = null,
     val visibilityM: Double? = null,
     val rainMm: Double? = null,
     val observedAt: String? = null,
     val stationTitle: String? = null,
+    val windDirDeg: Int? = null,
+    val hourly: List<HourlyPoint> = emptyList(),
+    val weatherCode: Int? = null,
+    val isDay: Boolean? = null,
+    val sunrise: String? = null,
+    val sunset: String? = null,
 )
-
-/** Rows of the test-status section, in display order. */
-enum class StatusKey(val title: String) {
-    IRIMO_JSON_CURRENT("سازمان هواشناسی — API (وضعیت فعلی)"),
-    IRIMO_JSON_FORECAST("سازمان هواشناسی — API (پیش‌بینی ۵ روزه)"),
-    IRIMO_HTML("سازمان هواشناسی — صفحه HTML (irimo.ir)"),
-    OPEN_METEO("Open-Meteo"),
-}
-
-/** Test status of one source: success with response time, or error with message and HTTP code. */
-data class SourceStatus(
-    val ok: Boolean,
-    val timeMs: Long,
-    val httpCode: Int?,
-    val message: String?,
-)
-
-sealed class FetchResult<out T> {
-    data class Ok<T>(val data: T, val status: SourceStatus) : FetchResult<T>()
-    data class Fail(val status: SourceStatus) : FetchResult<Nothing>()
-
-    val statusOf: SourceStatus
-        get() = when (this) {
-            is Ok -> status
-            is Fail -> status
-        }
-}

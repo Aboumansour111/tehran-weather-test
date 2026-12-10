@@ -3,54 +3,103 @@ package ir.tehranweather.test.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import ir.tehranweather.test.data.SourceStatus
-import ir.tehranweather.test.data.StatusKey
+import ir.tehranweather.test.data.ForecastSource
+import ir.tehranweather.test.data.Prefs
+import ir.tehranweather.test.data.PublicReading
+import ir.tehranweather.test.data.Station
+import ir.tehranweather.test.data.StationParsers
 import ir.tehranweather.test.data.WeatherRepository
 import ir.tehranweather.test.data.WeatherSnapshot
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.File
 
+enum class Screen { HOME, STATIONS, ABOUT }
+
+/** null forecastSource = side-by-side comparison. */
 data class WeatherUiState(
     val loading: Boolean = false,
+    val station: Station? = null,
     val snapshot: WeatherSnapshot? = null,
     val offline: Boolean = false,
-    val statuses: Map<StatusKey, SourceStatus> = emptyMap(),
-) {
-    /** The current-weather card shows whenever there is any data (fresh from any source, or cached). */
-    val showCurrentCard: Boolean get() = snapshot != null
-}
-
-/** Pure state reduction after a refresh; unit-tested. */
-fun WeatherUiState.afterRefresh(r: WeatherRepository.RefreshOutcome): WeatherUiState = copy(
-    loading = false,
-    snapshot = r.snapshot ?: snapshot,
-    offline = r.fromCache,
-    statuses = r.statuses,
+    val stations: List<Station> = emptyList(),
+    val favorites: List<String> = emptyList(),
+    val publicReadings: Map<String, PublicReading> = emptyMap(),
+    val forecastSource: ForecastSource? = ForecastSource.IRIMO,
+    val screen: Screen = Screen.HOME,
 )
 
+/** Pure state reduction after a refresh; unit-tested. A refresh for another station is ignored. */
+fun WeatherUiState.afterRefresh(stationId: String, r: WeatherRepository.RefreshOutcome): WeatherUiState =
+    if (station?.id != stationId) this
+    else copy(loading = false, snapshot = r.snapshot ?: snapshot, offline = r.fromCache)
+
 class WeatherViewModel(app: Application) : AndroidViewModel(app) {
-    private val repo = WeatherRepository(File(app.filesDir, "last_weather.json"))
-    private val _state = MutableStateFlow(WeatherUiState())
+    private val repo = WeatherRepository(app)
+    private val prefs = Prefs(app)
+    private val _state = MutableStateFlow(WeatherUiState(favorites = prefs.favorites))
     val state: StateFlow<WeatherUiState> = _state.asStateFlow()
+    private var refreshJob: Job? = null
+    private var publicLoadedAt = 0L
 
     init {
         viewModelScope.launch {
-            val cached = repo.loadCache()
-            if (cached != null) _state.update { it.copy(snapshot = cached, offline = true) }
-            refresh()
+            val list = repo.stations()
+            val st = list.firstOrNull { it.id == prefs.lastStationId }
+                ?: list.firstOrNull { it.id == StationParsers.DEFAULT_STATION_ID }
+                ?: list.firstOrNull()
+            _state.update { it.copy(stations = list, station = st) }
+            if (st != null) {
+                val cached = repo.loadCache(st.id)
+                if (cached != null) _state.update { it.copy(snapshot = cached, offline = true) }
+                refresh()
+            }
+            repo.refreshStationsIfOld()?.let { fresh -> _state.update { it.copy(stations = fresh) } }
         }
     }
 
     fun refresh() {
-        if (_state.value.loading) return
+        val st = _state.value.station ?: return
+        refreshJob?.cancel()
         _state.update { it.copy(loading = true) }
+        refreshJob = viewModelScope.launch {
+            val r = repo.refresh(st)
+            _state.update { it.afterRefresh(st.id, r) }
+        }
+    }
+
+    fun selectStation(st: Station) {
+        prefs.lastStationId = st.id
+        _state.update { it.copy(station = st, snapshot = null, offline = false, screen = Screen.HOME) }
         viewModelScope.launch {
-            val r = repo.refresh()
-            _state.update { it.afterRefresh(r) }
+            val cached = repo.loadCache(st.id)
+            if (cached != null && _state.value.station?.id == st.id && _state.value.snapshot == null) {
+                _state.update { it.copy(snapshot = cached, offline = true) }
+            }
+        }
+        refresh()
+    }
+
+    fun toggleFavorite(id: String) {
+        val cur = _state.value.favorites
+        val next = if (id in cur) cur - id else cur + id
+        prefs.favorites = next
+        _state.update { it.copy(favorites = next) }
+    }
+
+    fun setForecastSource(s: ForecastSource?) = _state.update { it.copy(forecastSource = s) }
+
+    fun open(screen: Screen) {
+        _state.update { it.copy(screen = screen) }
+        if (screen == Screen.STATIONS && System.currentTimeMillis() - publicLoadedAt > 20 * 60 * 1000) {
+            publicLoadedAt = System.currentTimeMillis()
+            viewModelScope.launch {
+                val r = repo.publicReadings()
+                if (r.isEmpty()) publicLoadedAt = 0L else _state.update { it.copy(publicReadings = r) }
+            }
         }
     }
 }

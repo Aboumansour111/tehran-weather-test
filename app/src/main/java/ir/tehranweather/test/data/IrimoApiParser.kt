@@ -17,8 +17,12 @@ import java.util.Locale
  */
 object IrimoApiParser {
     const val STATION_CODE = "40754" // Tehran Mehrabad
-    const val CURRENT_URL = "https://webapp.irimo.ir/metapi/weatherapi.php?code=$STATION_CODE"
-    const val FORECAST_URL = "https://webapp.irimo.ir/metapi/forecast.php?code=$STATION_CODE"
+    const val BASE = "https://webapp.irimo.ir/metapi/"
+    const val STATION_LIST_URL = BASE + "stationlist.php"
+    const val PUBLIC_URL = BASE + "public.json"
+
+    fun currentUrl(code: String) = BASE + "weatherapi.php?code=" + code
+    fun forecastUrl(code: String) = BASE + "forecast.php?code=" + code
 
     private val TEXT_KEYS = listOf("weather_24_fa", "weather_48_fa", "weather_72_day_fa", "weather_96_fa", "weather_120_fa")
     private val UPDATE_TIME = Regex(
@@ -40,11 +44,16 @@ object IrimoApiParser {
             visibilityM = o.num("visibility"),
             rainMm = o.num("rain"),
             observedAt = o.text("update_time")?.let(::formatUpdateTime),
+            windDirDeg = o.num("wind_direction_id")?.toInt(),
         )
     }
 
-    /** Forecast JSON array -> up to 5 days, d1 is the Gregorian "date" field (e.g. 2026/12/10). */
-    fun parseForecast(json: String): List<IrimoDay> {
+    /**
+     * Forecast JSON array -> up to 5 days, d1 is the Gregorian "date" field (e.g. 2026/12/10).
+     * Days before [minDate] (ISO yyyy-MM-dd) are dropped: some stations still serve a bulletin from years ago.
+     */
+    fun parseForecast(json: String, minDate: String? = null): List<IrimoDay> {
+        if (json.isBlank()) return emptyList()
         val root = Json.parseToJsonElement(json)
         val o = ((root as? JsonArray)?.firstOrNull() ?: root) as? JsonObject ?: return emptyList()
         val start = o.text("date")?.let(::parseDate)
@@ -55,6 +64,7 @@ object IrimoApiParser {
             val cond = o.text(TEXT_KEYS[i - 1])
             if (max == null && min == null && cond == null) continue
             val iso = start?.let { addDays(it, i - 1) }
+            if (minDate != null && (iso == null || iso < minDate)) continue
             days += IrimoDay(
                 label = iso?.let(Jalali::formatIsoDate) ?: "روز $i".let(Digits::toPersian),
                 condition = cond,

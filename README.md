@@ -1,15 +1,27 @@
-# هواشناسی تهران (تستی) — Tehran Weather (test)
+# هواشناسی ایران (Iran Weather) — v0.2.0
 
-Small Android test app (Kotlin, Jetpack Compose, Material 3, single activity, MVVM, minSdk 24, v0.1.1).
-Tehran only. No ads, no server, no signup, no API keys.
+اپ اندروید آب‌وهوای همه ایستگاه‌های هواشناسی ایران، با رابط کاملاً فارسی و راست‌به‌چپ.
 
-- **Source 1 (primary):** IRIMO's own PWA JSON API (undocumented, found in webapp.irimo.ir's JS bundle), station
-  40754 Tehran Mehrabad: `metapi/weatherapi.php?code=40754` (current) and `metapi/forecast.php?code=40754`
-  (5-day forecast, shown with Shamsi dates). Answers outside Iran too.
-- **Source 1b (secondary):** irimo.ir station page 1639 (HTML, parsed with regex; Persian digits converted). irimo.ir answers
-  only Iranian IPs, so outside Iran it times out and the app falls back automatically.
-- **Source 2:** Open-Meteo (fallback for current weather, and always for the 7-day forecast).
-- Test-status section per source (✅ time in ms / ❌ message + HTTP code), refresh button, cached last good data
-  shown offline with «آخرین به‌روزرسانی: ساعت X».
+## ویژگی‌ها
+- **همه ایستگاه‌ها** (حدود ۵۸۰ ایستگاه از `stationlist.php`)، گروه‌بندی بر اساس استان، جستجو با نام فارسی/انگلیسی/استان، علاقه‌مندی‌ها، به‌خاطر سپردن آخرین ایستگاه (پیش‌فرض: تهران مهرآباد ۴۰۷۵۴). فهرست همراه اپ هست (کار آفلاین در اولین اجرا) و هفته‌ای یک بار از سازمان تازه می‌شود. دمای لحظه‌ای ایستگاه‌ها در فهرست از `public.json`.
+- **دمای فعلی از سازمان هواشناسی** (`weatherapi.php`). اگر برای ایستگاهی جواب ندهد، بی‌صدا از مقدار مدل خارجی استفاده می‌شود (فقط برچسب کوچک «برآورد»).
+- **دو پیش‌بینی کنار هم**: «سازمان هواشناسی» (`forecast.php`، ۵ روز؛ بولتن‌های قدیمی حذف می‌شوند) و «مدل خارجی» (۷ روز + احتمال بارش) با حالت «مقایسه» روی یک مقیاس مشترک.
+- نمودار دمای ۴۸ ساعت آینده (Canvas)، کاشی‌های دمای محسوس/رطوبت/باد (قطب‌نما)/دید افقی/طلوع‌وغروب/بارش.
+- آسمان پویای تمام‌صفحه (گرادیان روز/شب، خورشید، ماه و ستاره، ابر، باران، برف، مه، گردوغبار، رعدوبرق) — با خاموش بودن انیمیشن‌های سیستم، تصویر ثابت.
+- کش آفلاین آخرین داده سالم هر ایستگاه، کشیدن برای تازه‌سازی، MVVM، Compose/Material3، minSdk 24، فقط مجوز INTERNET. بدون کلید، سرور یا ثبت‌نام.
+- اعداد فارسی و تاریخ شمسی همه‌جا. قلم‌ها: Vazirmatn و Lalezar (OFL 1.1، متن مجوزها در `licenses/`).
 
-Build: `./gradlew test lint assembleDebug`. CI (GitHub Actions) runs on every push to `main` and uploads the debug APK.
+## منابع داده
+- IRIMO PWA JSON API (undocumented, used by webapp.irimo.ir): `https://webapp.irimo.ir/metapi/` — `stationlist.php`, `public.json`, `weatherapi.php?code=`, `forecast.php?code=`.
+- External model: Open-Meteo (CC BY 4.0) by station lat/lon. Named only in the About screen (attribution); the main UI calls it «مدل خارجی».
+
+## تبلیغات (بعداً)
+هیچ SDK تبلیغاتی اضافه نشده. جای بنرها از قبل طراحی شده: `ui/AdSlot.kt` (پایین صفحه اصلی و در فهرست ایستگاه‌ها) که تا `AdsConfig.ENABLED = false` است ارتفاع صفر دارد. رابط `ads/AdsManager` با پیاده‌سازی `NoOpAdsManager` آماده است تا Tapsell (مثل اپ «حرف‌به‌حرف») بعداً با پیاده‌سازی همین رابط و روشن کردن پرچم وصل شود.
+
+## نکات انتشار
+- `applicationId` فعلاً `ir.tehranweather.test` است و **باید قبل از انتشار نهایی شود** (بعد از انتشار قابل تغییر نیست).
+- امضای release هنوز تنظیم نشده؛ CI نسخه debug می‌سازد.
+- «نزدیک‌ترین ایستگاه» با موقعیت مکانی هنوز پیاده نشده (مجوز موقعیت اضافه نشده).
+
+## Build
+`./gradlew test lint assembleDebug` (CI: `.github/workflows/android.yml`). Attach an APK to a release with the manual `release-asset.yml` workflow (inputs: tag, CI run id).
