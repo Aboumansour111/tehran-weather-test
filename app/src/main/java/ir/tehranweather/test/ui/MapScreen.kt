@@ -231,8 +231,8 @@ private fun ZoomMap(points: List<MapPoint>, layer: MapLayer, onSelect: (Station)
     val provPaint = remember(p) {
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = android.graphics.Paint.Align.CENTER
-            color = p.inkDim.toArgb()
-            textSize = with(density) { 10.sp.toPx() }
+            color = p.ink.copy(alpha = 0.85f).toArgb()
+            textSize = with(density) { 9.sp.toPx() }
             setShadowLayer(4f, 0f, 0f, p.bg.toArgb())
         }
     }
@@ -311,17 +311,17 @@ private fun ZoomMap(points: List<MapPoint>, layer: MapLayer, onSelect: (Station)
                 }
             }
             val nc = drawContext.canvas.nativeCanvas
-            if (scale >= 1.8f) {
-                provinces.forEach { pr ->
-                    val c = pt(pr.labelLat, pr.labelLon)
-                    if (c.x in 0f..w && c.y in 0f..h) nc.drawText(pr.name, c.x, c.y + 18.dp.toPx(), provPaint)
-                }
+            // Province names always; city names join them once zoomed in, so the full view stays readable.
+            provPaint.textSize = (if (scale < 1.8f) 9.sp else 11.sp).toPx()
+            provinces.forEach { pr ->
+                val c = pt(pr.labelLat, pr.labelLon)
+                if (c.x in 0f..w && c.y in 0f..h) nc.drawText(if (scale < 1.8f) shortProvince(pr.name) else pr.name, c.x, c.y + provPaint.textSize / 3, provPaint)
             }
             NationalMap.CITIES.forEach { (name, lat, lon) ->
                 val c = pt(lat, lon)
                 if (c.x in 0f..w && c.y in 0f..h) {
-                    drawCircle(p.ink, radius = 2.5.dp.toPx(), center = c)
-                    nc.drawText(name, c.x, c.y - 5.dp.toPx(), labelPaint)
+                    drawCircle(p.ink, radius = 2.dp.toPx(), center = c)
+                    if (scale >= 1.8f) nc.drawText(name, c.x, c.y - 5.dp.toPx(), labelPaint)
                 }
             }
         }
@@ -332,4 +332,13 @@ private fun ZoomMap(points: List<MapPoint>, layer: MapLayer, onSelect: (Station)
             ) { Text(UiText.RESET_ZOOM, color = p.ink, style = MaterialTheme.typography.labelMedium) }
         }
     }
+}
+
+/** Shorter province names for the full-country view, where long names would run into their neighbours. */
+fun shortProvince(name: String): String = when (name) {
+    "چهارمحال و بختیاری" -> "چهارمحال"
+    "کهگیلویه و بویراحمد" -> "کهگیلویه"
+    "آذربایجان غربی" -> "آذ. غربی"
+    "آذربایجان شرقی" -> "آذ. شرقی"
+    else -> name
 }

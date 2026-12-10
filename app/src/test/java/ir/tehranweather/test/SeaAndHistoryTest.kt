@@ -120,3 +120,10 @@ class MapFieldTest {
         assertEquals(0, ir.tehranweather.test.ui.fieldArgb(ir.tehranweather.test.data.MapLayer.CLOUD, Float.NaN, ink))
     }
 }
+
+class ProvinceLabelTest {
+    @Test fun longNamesShortenOnTheFullView() {
+        assertEquals("چهارمحال", ir.tehranweather.test.ui.shortProvince("چهارمحال و بختیاری"))
+        assertEquals("تهران", ir.tehranweather.test.ui.shortProvince("تهران"))
+    }
+}
