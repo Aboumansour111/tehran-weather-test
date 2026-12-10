@@ -33,7 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
@@ -203,13 +203,13 @@ private fun ZoomMap(points: List<MapPoint>, layer: MapLayer, onSelect: (Station)
     val cols = 220
     val rows = (cols / NationalMap.aspect).toInt()
     val ink = p.ink
-    val field by produceState<ImageBitmap?>(null, points, layer, ink) {
-        val bmp = withContext(Dispatchers.Default) {
+    var field by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(points, layer, ink) {
+        field = withContext(Dispatchers.Default) {
             val f = NationalMap.field(points, layer, cols, rows)
             val px = IntArray(f.size) { fieldArgb(layer, f[it], ink) }
             android.graphics.Bitmap.createBitmap(px, cols, rows, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
         }
-        value = bmp
     }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
