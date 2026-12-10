@@ -328,24 +328,25 @@ private fun HourlyCard(hours: List<HourlyPoint>, modifier: Modifier = Modifier) 
     if (known.size < 2) return
     val lo = known.min() - 1
     val hi = known.max() + 1
-    val anyRain = pts.any { (it.precipMm ?: 0.0) >= 0.05 }
-    val maxMm = max(pts.maxOf { it.precipMm ?: 0.0 }, 2.0)
-    val peakIndex = if (anyRain) pts.indices.maxBy { pts[it].precipMm ?: 0.0 } else -1
+    val anyRain = MeteogramRain.anyRain(pts)
+    val maxMm = MeteogramRain.scaleMm(pts)
+    val rainColor = if (p.night) Color(0xFF7CC8DC) else Color(0xFF6CB4C9)
     val measurer = rememberTextMeasurer()
     val tempStyle = TextStyle(color = p.ink, fontFamily = Vazir, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     val hourStyle = TextStyle(color = p.ink.copy(alpha = 0.72f), fontFamily = Vazir, fontSize = 11.sp)
-    val mmStyle = TextStyle(color = p.cool, fontFamily = Vazir, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+    val mmStyle = TextStyle(color = rainColor, fontFamily = Vazir, fontSize = 10.sp, fontWeight = FontWeight.Bold)
     val stepDp = 26.dp
     val edgeDp = 22.dp
+    val probStyle = TextStyle(color = rainColor.copy(alpha = 0.9f), fontFamily = Vazir, fontSize = 9.sp)
     val line = if (p.night) p.warm else p.panes[1]
     OrsiCard(modifier, padding = 0) {
         Box(Modifier.padding(horizontal = 16.dp)) { CardTitle(UiText.HOURLY) }
         Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            Canvas(Modifier.width(stepDp * (pts.size - 1) + edgeDp * 2).height(if (anyRain) 200.dp else 168.dp)) {
+            Canvas(Modifier.width(stepDp * (pts.size - 1) + edgeDp * 2).height(if (anyRain) 226.dp else 168.dp)) {
                 val step = stepDp.toPx()
                 val edge = edgeDp.toPx()
                 val hourH = 18.dp.toPx()
-                val rainH = if (anyRain) 32.dp.toPx() else 0f
+                val rainH = if (anyRain) 44.dp.toPx() else 0f
                 val top = 22.dp.toPx()
                 val bottom = size.height - hourH - rainH - 8.dp.toPx()
                 val span = max(hi - lo, 1.0)
@@ -369,18 +370,26 @@ private fun HourlyCard(hours: List<HourlyPoint>, modifier: Modifier = Modifier) 
                 if (anyRain) {
                     val base = size.height - hourH - 4.dp.toPx()
                     drawLine(p.hairline, Offset(edge / 2, base), Offset(size.width - edge / 2, base), 1.dp.toPx())
+                    val band = rainH - 14.dp.toPx()
                     pts.forEachIndexed { i, h ->
-                        val mm = h.precipMm ?: return@forEachIndexed
-                        if (mm < 0.05) return@forEachIndexed
-                        val bh = max((mm / maxMm).toFloat() * (rainH - 12.dp.toPx()), 2.dp.toPx())
+                        val f = MeteogramRain.barFraction(h.precipMm, maxMm)
+                        if (f <= 0f) return@forEachIndexed
+                        val bh = max(f * band, 2.dp.toPx())
                         drawRoundRect(
-                            p.cool.copy(alpha = 0.85f), topLeft = Offset(x(i) - step * 0.3f, base - bh),
+                            rainColor.copy(alpha = 0.85f), topLeft = Offset(x(i) - step * 0.3f, base - bh),
                             size = Size(step * 0.6f, bh), cornerRadius = CornerRadius(2.dp.toPx()),
                         )
-                        if (i == peakIndex) {
-                            val tl = measurer.measure(Fmt.decimal1(mm), mmStyle)
+                        if (MeteogramRain.showLabel(h.precipMm)) {
+                            val tl = measurer.measure(Fmt.decimal1(h.precipMm!!), mmStyle)
                             drawText(tl, topLeft = Offset(x(i) - tl.size.width / 2f, base - bh - tl.size.height))
                         }
+                    }
+                    // Precipitation probability: small % labels at the labelled hours, just under the band top.
+                    for (i in pts.indices step 3) {
+                        val pr = pts[i].precipProbability
+                        if (!MeteogramRain.showProb(pr)) continue
+                        val tl = measurer.measure(Fmt.percent(pr), probStyle)
+                        drawText(tl, topLeft = Offset(x(i) - tl.size.width / 2f, base - rainH))
                     }
                 }
                 // Labelled points every 3 hours
@@ -400,10 +409,17 @@ private fun HourlyCard(hours: List<HourlyPoint>, modifier: Modifier = Modifier) 
         }
         if (anyRain) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(width = 10.dp, height = 8.dp).clip(RoundedCornerShape(2.dp)).background(p.cool))
+                Box(Modifier.size(width = 10.dp, height = 8.dp).clip(RoundedCornerShape(2.dp)).background(rainColor))
                 Spacer(Modifier.width(6.dp))
                 Text(UiText.HOURLY_PRECIP, color = p.inkDim, style = MaterialTheme.typography.labelSmall)
+                Spacer(Modifier.width(12.dp))
+                Text(UiText.HOURLY_PROB, color = rainColor, style = MaterialTheme.typography.labelSmall)
             }
+        } else {
+            Text(
+                UiText.NO_RAIN_48H, color = p.inkDim, style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
         }
         Spacer(Modifier.height(4.dp))
     }

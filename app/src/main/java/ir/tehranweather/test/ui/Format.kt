@@ -40,6 +40,9 @@ object UiText {
     const val CHANCE = "احتمال بارش"
     const val PRECIP = "بارش"
     const val HOURLY_PRECIP = "بارش ساعتی · میلی‌متر"
+    const val HOURLY_PROB = "احتمال بارش ٪"
+    const val NO_RAIN_48H = "بارشی در ۴۸ ساعت آینده پیش‌بینی نشده"
+    const val INSTALL_LABEL = "اُرُسی: هواشناسی ایستگاه‌های کشور"
     const val SNOW = "برف"
     const val MM = "میلی‌متر"
     const val CM = "سانتی‌متر"
@@ -47,7 +50,7 @@ object UiText {
     val all: List<String> get() = listOf(
         APP_NAME, APP_TITLE, PICK_STATION, SOURCE_IRIMO, SOURCE_MODEL, COMPARE, HOURLY, FORECAST, FEELS_LIKE, HUMIDITY, WIND, VISIBILITY, SUN,
         RAIN, MAX, MIN, UPDATED, ESTIMATE, OFFLINE, LOADING, NO_DATA, RETRY, NO_IRIMO_FORECAST, NO_MODEL_FORECAST,
-        STATIONS, SEARCH_HINT, FAVORITES, NOT_FOUND, ABOUT, TODAY, NOW, CHANCE, PRECIP, HOURLY_PRECIP, SNOW, MM, CM,
+        STATIONS, SEARCH_HINT, FAVORITES, NOT_FOUND, ABOUT, TODAY, NOW, CHANCE, PRECIP, HOURLY_PRECIP, HOURLY_PROB, NO_RAIN_48H, INSTALL_LABEL, SNOW, MM, CM,
     )
 }
 
