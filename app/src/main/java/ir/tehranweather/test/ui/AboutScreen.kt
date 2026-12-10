@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ir.tehranweather.test.BuildConfig
 import ir.tehranweather.test.data.Digits
@@ -49,6 +50,7 @@ fun AboutScreen(onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 WeatherGlyph(Sky.PARTLY, true, Modifier.size(96.dp), cloud = p.ink.copy(alpha = 0.55f), moonCutout = p.bg)
                 Text(UiText.APP_NAME, color = p.ink, style = MaterialTheme.typography.displaySmall)
+                Text(UiText.APP_TITLE, color = p.inkDim, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
                 Text("نسخه " + Digits.toPersian(BuildConfig.VERSION_NAME), color = p.inkDim, style = MaterialTheme.typography.bodyMedium)
             }
             OrsiCard(Modifier.padding(horizontal = 16.dp)) {

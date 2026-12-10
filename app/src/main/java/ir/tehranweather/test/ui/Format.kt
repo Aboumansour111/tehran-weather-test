@@ -6,7 +6,8 @@ import kotlin.math.roundToInt
 
 /** Every fixed piece of UI text lives here (scanned by tests: no technical or vendor wording). */
 object UiText {
-    const val APP_NAME = "هواشناسی ایران"
+    const val APP_NAME = "اُرُسی"
+    const val APP_TITLE = "اُرُسی — هواشناسی ایستگاه‌های ایران"
     val SOURCE_IRIMO = ForecastSource.IRIMO.label
     val SOURCE_MODEL = ForecastSource.MODEL.label
     const val COMPARE = "مقایسه"
@@ -44,7 +45,7 @@ object UiText {
     const val CM = "سانتی‌متر"
 
     val all: List<String> get() = listOf(
-        APP_NAME, SOURCE_IRIMO, SOURCE_MODEL, COMPARE, HOURLY, FORECAST, FEELS_LIKE, HUMIDITY, WIND, VISIBILITY, SUN,
+        APP_NAME, APP_TITLE, PICK_STATION, SOURCE_IRIMO, SOURCE_MODEL, COMPARE, HOURLY, FORECAST, FEELS_LIKE, HUMIDITY, WIND, VISIBILITY, SUN,
         RAIN, MAX, MIN, UPDATED, ESTIMATE, OFFLINE, LOADING, NO_DATA, RETRY, NO_IRIMO_FORECAST, NO_MODEL_FORECAST,
         STATIONS, SEARCH_HINT, FAVORITES, NOT_FOUND, ABOUT, TODAY, NOW, CHANCE, PRECIP, HOURLY_PRECIP, SNOW, MM, CM,
     )

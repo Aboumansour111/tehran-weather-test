@@ -2,7 +2,8 @@
 # Captures the first-launch picker, home (day/night), the three forecast tabs and the station list on a real emulator.
 set -u
 mkdir -p shots
-PKG=ir.tehranweather.test
+PKG=ir.orosi.weather
+ACT=$PKG/ir.tehranweather.test.MainActivity  # applicationId differs from the Kotlin namespace
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell settings put system font_scale 1.0
 
@@ -30,7 +31,7 @@ scroll_to() { for i in 1 2 3 4 5 6; do xy=$(find "$1"); [ -n "$xy" ] && return 0
 # v0.5.1: first launch (cleared data) opens the onboarding station picker.
 for theme in night day; do
   adb shell am force-stop $PKG; adb shell pm clear $PKG
-  adb shell am start -n $PKG/.MainActivity --es orsi_theme $theme
+  adb shell am start -n $ACT --es orsi_theme $theme
   sleep 10
   shot "${theme}_onboarding_picker"
 done
@@ -39,7 +40,7 @@ tap "تهران مهرآباد" && sleep 5 && shot "day_after_pick"
 
 for theme in day night; do
   adb shell am force-stop $PKG
-  adb shell am start -n $PKG/.MainActivity --es orsi_theme $theme
+  adb shell am start -n $ACT --es orsi_theme $theme
   sleep 25
   shot "${theme}_home_top"
   adb shell input swipe 540 1700 540 700 500; sleep 2
