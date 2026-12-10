@@ -313,7 +313,7 @@ private fun FeaturedCard(state: WeatherUiState, sky: Sky, day: Boolean, modifier
                 Text(Fmt.tempBare(s.tempC), color = Color.White, fontFamily = Display, fontSize = 96.sp, lineHeight = 104.sp)
                 if (s.tempC != null) Text("°", color = Color.White, fontFamily = Display, fontSize = 44.sp, modifier = Modifier.padding(top = 12.dp))
             }
-            Text(s.condition, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(s.condition ?: "", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(
                 "${UiText.FEELS_LIKE} ${Fmt.temp(s.feelsLikeC)}   ·   ${UiText.MAX} ${Fmt.temp(s.todayMaxC)}   ${UiText.MIN} ${Fmt.temp(s.todayMinC)}",
                 color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium,
