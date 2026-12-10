@@ -28,8 +28,10 @@ import ir.tehranweather.test.ui.rememberReduceMotion
 import ir.tehranweather.test.ui.skyOf
 import ir.tehranweather.test.ui.Screen
 import ir.tehranweather.test.ui.StationsScreen
+import ir.tehranweather.test.ui.StartDestination
 import ir.tehranweather.test.ui.WeatherTheme
 import ir.tehranweather.test.ui.WeatherViewModel
+import ir.tehranweather.test.ui.UiText
 
 class MainActivity : ComponentActivity() {
     private val vm: WeatherViewModel by viewModels()
@@ -54,7 +56,7 @@ class MainActivity : ComponentActivity() {
                     enableEdgeToEdge(statusBarStyle = bar, navigationBarStyle = bar)
                 }
                 WeatherTheme(Orsi.of(night, skyOf(state.snapshot))) {
-                    BackHandler(enabled = state.screen != Screen.HOME) { vm.open(Screen.HOME) }
+                    BackHandler(enabled = StartDestination.backReturnsHome(state.screen)) { vm.open(Screen.HOME) }
                     AnimatedContent(
                         targetState = state.screen,
                         transitionSpec = {
@@ -76,6 +78,13 @@ class MainActivity : ComponentActivity() {
                                 onBack = { vm.open(Screen.HOME) },
                                 onSelect = vm::selectStation,
                                 onToggleFavorite = vm::toggleFavorite,
+                            )
+                            Screen.PICK -> StationsScreen(
+                                state = state,
+                                onBack = null,
+                                onSelect = vm::selectStation,
+                                onToggleFavorite = vm::toggleFavorite,
+                                title = UiText.PICK_STATION,
                             )
                             Screen.ABOUT -> AboutScreen(onBack = { vm.open(Screen.HOME) })
                         }

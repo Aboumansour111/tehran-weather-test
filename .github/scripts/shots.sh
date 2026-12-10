@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Captures home (day/night), the three forecast tabs and the station list on a real emulator.
+# Captures the first-launch picker, home (day/night), the three forecast tabs and the station list on a real emulator.
 set -u
 mkdir -p shots
 PKG=ir.tehranweather.test
@@ -26,6 +26,16 @@ PY
 tap() { local xy; xy=$(find "$1"); if [ -n "$xy" ]; then adb shell input tap $xy; sleep 2; return 0; fi; return 1; }
 shot() { adb exec-out screencap -p > "shots/$1.png"; echo "shot $1"; }
 scroll_to() { for i in 1 2 3 4 5 6; do xy=$(find "$1"); [ -n "$xy" ] && return 0; adb shell input swipe 540 1700 540 900 400; sleep 1; done; return 1; }
+
+# v0.5.1: first launch (cleared data) opens the onboarding station picker.
+for theme in night day; do
+  adb shell am force-stop $PKG; adb shell pm clear $PKG
+  adb shell am start -n $PKG/.MainActivity --es orsi_theme $theme
+  sleep 10
+  shot "${theme}_onboarding_picker"
+done
+# choose the Tehran (Mehrabad) station from the picker; later launches open straight to home
+tap "تهران مهرآباد" && sleep 5 && shot "day_after_pick"
 
 for theme in day night; do
   adb shell am force-stop $PKG

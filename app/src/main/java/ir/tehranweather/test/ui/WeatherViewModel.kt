@@ -10,6 +10,7 @@ import ir.tehranweather.test.data.Station
 import ir.tehranweather.test.data.StationParsers
 import ir.tehranweather.test.data.WeatherRepository
 import ir.tehranweather.test.data.WeatherSnapshot
+import java.io.File
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +18,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class Screen { HOME, STATIONS, ABOUT }
+/** PICK = first-launch onboarding station picker (no saved station yet). */
+enum class Screen { HOME, STATIONS, ABOUT, PICK }
 
 /** null forecastSource = side-by-side comparison. */
 data class WeatherUiState(
@@ -40,7 +42,14 @@ fun WeatherUiState.afterRefresh(stationId: String, r: WeatherRepository.RefreshO
 class WeatherViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = WeatherRepository(app)
     private val prefs = Prefs(app)
-    private val _state = MutableStateFlow(WeatherUiState(favorites = prefs.favorites))
+    private val startScreen = run {
+        val legacy = prefs.hasFavoritesKey ||
+            (File(app.filesDir, "weather").listFiles()?.any { it.name.startsWith("snap_") } == true)
+        val id = StartDestination.migratedStationId(prefs.savedStationId, legacy, StationParsers.DEFAULT_STATION_ID)
+        if (id != null && prefs.savedStationId == null) prefs.lastStationId = id // persist migration
+        StartDestination.of(id)
+    }
+    private val _state = MutableStateFlow(WeatherUiState(favorites = prefs.favorites, screen = startScreen))
     val state: StateFlow<WeatherUiState> = _state.asStateFlow()
     private var refreshJob: Job? = null
     private var publicLoadedAt = 0L
@@ -48,6 +57,13 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             val list = repo.stations()
+            if (!StartDestination.shouldLoadWeather(startScreen)) {
+                // Fresh install: show the picker; no weather fetch until the user chooses.
+                _state.update { it.copy(stations = list) }
+                loadPublicReadingsIfOld()
+                repo.refreshStationsIfOld()?.let { fresh -> _state.update { it.copy(stations = fresh) } }
+                return@launch
+            }
             val st = list.firstOrNull { it.id == prefs.lastStationId }
                 ?: list.firstOrNull { it.id == StationParsers.DEFAULT_STATION_ID }
                 ?: list.firstOrNull()
@@ -94,7 +110,11 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun open(screen: Screen) {
         _state.update { it.copy(screen = screen) }
-        if (screen == Screen.STATIONS && System.currentTimeMillis() - publicLoadedAt > 20 * 60 * 1000) {
+        if (screen == Screen.STATIONS) loadPublicReadingsIfOld()
+    }
+
+    private fun loadPublicReadingsIfOld() {
+        if (System.currentTimeMillis() - publicLoadedAt > 20 * 60 * 1000) {
             publicLoadedAt = System.currentTimeMillis()
             viewModelScope.launch {
                 val r = repo.publicReadings()

@@ -6,9 +6,16 @@ import android.content.Context
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("weather_prefs", Context.MODE_PRIVATE)
 
+    /** The station the user explicitly chose, or null on a fresh install (onboarding picker). */
+    val savedStationId: String?
+        get() = sp.getString(KEY_LAST, null)?.takeIf { it.isNotBlank() }
+
     var lastStationId: String
         get() = sp.getString(KEY_LAST, null) ?: StationParsers.DEFAULT_STATION_ID
         set(v) = sp.edit().putString(KEY_LAST, v).apply()
+
+    /** True when favorites were ever written (an install that predates the onboarding picker). */
+    val hasFavoritesKey: Boolean get() = sp.contains(KEY_FAV)
 
     var favorites: List<String>
         get() = sp.getString(KEY_FAV, null)?.split(',')?.filter { it.isNotBlank() } ?: listOf(StationParsers.DEFAULT_STATION_ID)

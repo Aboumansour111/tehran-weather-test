@@ -57,9 +57,10 @@ import ir.tehranweather.test.data.StationParsers
 @Composable
 fun StationsScreen(
     state: WeatherUiState,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onSelect: (Station) -> Unit,
     onToggleFavorite: (String) -> Unit,
+    title: String = UiText.STATIONS,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var openProvinces by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -73,8 +74,12 @@ fun StationsScreen(
     Box(Modifier.fillMaxSize().background(p.bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = p.ink) }
-                Text(UiText.STATIONS, color = p.ink, style = MaterialTheme.typography.headlineSmall)
+                if (onBack != null) {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = p.ink) }
+                } else {
+                    Spacer(Modifier.width(12.dp))
+                }
+                Text(title, color = p.ink, style = MaterialTheme.typography.headlineSmall)
             }
             TextField(
                 value = query,

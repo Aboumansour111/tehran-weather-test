@@ -29,6 +29,7 @@ object UiText {
     const val NO_IRIMO_FORECAST = "پیش‌بینی هواشناسی ایران برای این ایستگاه فعلاً منتشر نشده است."
     const val NO_MODEL_FORECAST = "پیش‌بینی مدل خارجی برای این ایستگاه در دسترس نیست."
     const val STATIONS = "ایستگاه‌ها"
+    const val PICK_STATION = "ایستگاه خود را انتخاب کنید"
     const val SEARCH_HINT = "جستجوی ایستگاه، شهر یا استان…"
     const val FAVORITES = "علاقه‌مندی‌ها"
     const val NOT_FOUND = "ایستگاهی پیدا نشد."
