@@ -99,6 +99,20 @@ object UiText {
     const val CLOUD_FULL = "ابری"
     const val NO_PRECIP = "بدون بارش"
     const val NO_THUNDER = "ناچیز"
+    const val SEA = "دریا"
+    const val WAVE_HEIGHT = "ارتفاع موج"
+    const val WAVE_PERIOD = "دورهٔ موج"
+    const val SEA_TEMP = "دمای آب"
+    const val WAVE_MAX = "بیشینهٔ موج امروز"
+    const val ON_THIS_DAY = "این روز در ۱۰ سال گذشته"
+    const val AVG_MAX = "میانگین بیشینه"
+    const val AVG_MIN = "میانگین کمینه"
+    const val RECORD_HIGH = "گرم‌ترین"
+    const val RECORD_LOW = "سردترین"
+    const val TODAY_VS_AVG = "امروز نسبت به میانگین"
+    const val WARMER = "گرم‌تر"
+    const val COLDER = "سردتر"
+    const val SAME_AS_AVG = "هم‌اندازهٔ میانگین"
 
     val all: List<String> get() = listOf(
         APP_NAME, APP_TITLE, PICK_STATION, SOURCE_IRIMO, SOURCE_MODEL, COMPARE, HOURLY, FORECAST, FEELS_LIKE, HUMIDITY, WIND, VISIBILITY, SUN,
@@ -110,7 +124,23 @@ object UiText {
         DEW_POINT, PRESSURE, GUSTS, FREEZING_LEVEL, SUNSHINE, EVAPORATION, SOIL_TEMP, SOIL_MOISTURE, AIR_QUALITY, AQI, DUST, PM25,
         PM10, OZONE, NO2, SO2, CO, UG, NEXT_24H, DETAILS_LOADING, DETAILS_ERROR, NO_COORDS, MODEL_NOTE, MAP_HINT, NO_CLOUD,
         LEVEL_LOW, LEVEL_MID, LEVEL_HIGH, CLOUD_FULL, NO_PRECIP, NO_THUNDER,
+        SEA, WAVE_HEIGHT, WAVE_PERIOD, SEA_TEMP, WAVE_MAX, ON_THIS_DAY, AVG_MAX, AVG_MIN, RECORD_HIGH, RECORD_LOW,
+        TODAY_VS_AVG, WARMER, COLDER, SAME_AS_AVG,
     )
+
+    /** "در ۳ سال از ۱۰ سال بارش داشته". */
+    fun wetYears(wet: Int, total: Int): String = "در " + Fmt.int(wet) + " سال از " + Fmt.int(total) + " سال بارش داشته"
+
+    /** "۳ درجه گرم‌تر" / "۲ درجه سردتر" / "هم‌اندازهٔ میانگین" (rounded to whole degrees). */
+    fun versusAverage(today: Double?, avg: Double?): String? {
+        if (today == null || avg == null) return null
+        val diff = kotlin.math.round(today - avg).toInt()
+        return when {
+            diff > 0 -> Fmt.int(diff) + " درجه " + WARMER
+            diff < 0 -> Fmt.int(-diff) + " درجه " + COLDER
+            else -> SAME_AS_AVG
+        }
+    }
 
     /** Legend names for levels 0..3 of a map layer. */
     fun levels(layer: ir.tehranweather.test.data.MapLayer): List<String> = when (layer) {
@@ -201,6 +231,17 @@ object Fmt {
             r == 0 -> Digits.toPersian(h.toString()) + " ساعت"
             else -> Digits.toPersian(h.toString()) + " ساعت و " + Digits.toPersian(r.toString()) + " دقیقه"
         }
+    }
+
+    fun waveM(v: Double?): String = if (v == null) "–" else decimal1(v) + " متر"
+
+    fun seconds(v: Double?): String = if (v == null) "–" else decimal1(v) + " ثانیه"
+
+    /** Solar (Jalali) year of the Gregorian date [y]-[monthDay] ("MM-dd"), in Persian digits. */
+    fun jalaliYear(y: Int, monthDay: String): String {
+        val m = monthDay.take(2).toIntOrNull() ?: 1
+        val d = monthDay.drop(3).toIntOrNull() ?: 1
+        return Digits.toPersian(ir.tehranweather.test.data.Jalali.fromGregorian(y, m, d).first.toString())
     }
 
     fun uv(v: Double?): String = if (v == null) "–" else decimal1(v)

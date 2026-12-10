@@ -126,7 +126,14 @@ class WeatherRepository(private val context: Context) {
         val now = System.currentTimeMillis()
         val fc = async(Dispatchers.IO) { get(DetailsParser.forecastUrl(lat, lon), irimo = false)?.let { DetailsParser.parseForecast(it, station.id, now) } }
         val air = async(Dispatchers.IO) { get(DetailsParser.airUrl(lat, lon), irimo = false)?.let { DetailsParser.parseAir(it) } }
-        val d = DetailsParser.combine(fc.await(), air.await(), station.id, now)
+        val sea = async(Dispatchers.IO) { get(SeaAndHistory.marineUrl(lat, lon), irimo = false)?.let { SeaAndHistory.parseMarine(it) } }
+        val today = todayIso()
+        // The past does not change: reuse a saved history of the same calendar day instead of asking again.
+        val oldHistory = loadDetailsCache(station.id)?.history?.takeIf { it.monthDay == today.drop(5) }
+        val hist = async(Dispatchers.IO) {
+            oldHistory ?: get(SeaAndHistory.historyUrl(lat, lon, today), irimo = false)?.let { SeaAndHistory.parseHistory(it, today) }
+        }
+        val d = DetailsParser.combine(fc.await(), air.await(), station.id, now)?.copy(marine = sea.await(), history = hist.await())
         if (d != null) withContext(Dispatchers.IO) { writeAtomic(detailsFile(station.id), DetailsParser.encode(d)) }
         d
     }

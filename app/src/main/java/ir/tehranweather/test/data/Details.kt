@@ -68,6 +68,10 @@ data class StationDetails(
     val et0MmToday: Double? = null,
     val hours: List<DetailHour> = emptyList(),
     val air: AirQuality? = null,
+    /** 0.8.0: sea state for coastal stations. */
+    val marine: MarineNow? = null,
+    /** 0.8.0: this calendar day over the last ten years. */
+    val history: OnThisDay? = null,
 )
 
 /** Thunderstorm risk from the model's convective energy (CAPE, J/kg) and its weather code. */

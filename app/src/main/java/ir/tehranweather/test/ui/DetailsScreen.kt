@@ -108,6 +108,8 @@ fun DetailsScreen(state: WeatherUiState, onBack: () -> Unit, onReload: () -> Uni
                         item(key = "sky") { SkyCard(d) }
                         if (d.hours.isNotEmpty()) item(key = "strip") { HoursCard(d.hours) }
                         d.air?.let { a -> item(key = "air") { AirCard(a) } }
+                        d.marine?.let { m -> item(key = "sea") { SeaCard(m) } }
+                        d.history?.let { h -> item(key = "history") { HistoryCard(h, state.snapshot?.todayMaxC ?: state.snapshot?.daily?.firstOrNull()?.maxC) } }
                         item(key = "tiles") { DetailTiles(d) }
                         item(key = "foot") {
                             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
@@ -303,6 +305,70 @@ private fun DTile(title: String, value: String, sub: String?, accent: Color, mod
             Text(title, color = p.inkDim, style = MaterialTheme.typography.labelSmall)
             Text(value, color = p.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (!sub.isNullOrEmpty()) Text(sub, color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun SeaCard(m: ir.tehranweather.test.data.MarineNow) {
+    val p = LocalOrsi.current
+    OrsiCard(Modifier.padding(horizontal = 12.dp)) {
+        SectionTitle(UiText.SEA)
+        val rows = listOf(
+            UiText.WAVE_HEIGHT to (Fmt.waveM(m.waveHeightM) + Fmt.windDir(m.waveDirDeg).let { if (it.isEmpty()) "" else " · $it" }),
+            UiText.WAVE_MAX to Fmt.waveM(m.waveMaxTodayM),
+            UiText.WAVE_PERIOD to Fmt.seconds(m.wavePeriodS),
+            UiText.SEA_TEMP to Fmt.temp(m.seaTempC),
+        )
+        rows.forEachIndexed { i, (label, v) ->
+            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(p.hairline))
+            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, color = p.ink, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Text(v, color = p.ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryCard(h: ir.tehranweather.test.data.OnThisDay, todayMax: Double?) {
+    val p = LocalOrsi.current
+    OrsiCard(Modifier.padding(horizontal = 12.dp)) {
+        SectionTitle(UiText.ON_THIS_DAY)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(UiText.AVG_MAX, color = p.inkDim, style = MaterialTheme.typography.labelSmall)
+                Text(Fmt.temp(h.avgMax), color = p.warm, fontFamily = Display, fontSize = 28.sp)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(UiText.AVG_MIN, color = p.inkDim, style = MaterialTheme.typography.labelSmall)
+                Text(Fmt.temp(h.avgMin), color = p.cool, fontFamily = Display, fontSize = 28.sp)
+            }
+        }
+        UiText.versusAverage(todayMax, h.avgMax)?.let {
+            Text(UiText.TODAY_VS_AVG + ": " + it, color = p.ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(6.dp))
+        h.recordHigh?.let { r -> Text(UiText.RECORD_HIGH + ": " + Fmt.temp(r.maxC) + " (" + Fmt.jalaliYear(r.year, h.monthDay) + ")", color = p.inkDim, style = MaterialTheme.typography.labelMedium) }
+        h.recordLow?.let { r -> Text(UiText.RECORD_LOW + ": " + Fmt.temp(r.minC) + " (" + Fmt.jalaliYear(r.year, h.monthDay) + ")", color = p.inkDim, style = MaterialTheme.typography.labelMedium) }
+        Text(UiText.wetYears(h.wetYears, h.days.size), color = p.inkDim, style = MaterialTheme.typography.labelMedium)
+        Spacer(Modifier.height(8.dp))
+        // Mini bars: each year's high, newest on the start side.
+        val maxes = h.days.mapNotNull { it.maxC }
+        val lo = (maxes.minOrNull() ?: 0.0) - 2
+        val hi = (maxes.maxOrNull() ?: 1.0)
+        Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+            h.days.forEach { day ->
+                val f = day.maxC?.let { ((it - lo) / (hi - lo).coerceAtLeast(0.1)).toFloat().coerceIn(0.08f, 1f) } ?: 0.08f
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.fillMaxWidth().fillMaxHeight(f).clip(RoundedCornerShape(4.dp)).background(if ((day.precipMm ?: 0.0) >= 0.1) layerColor(p, MapLayer.PRECIP, 2) else p.warm.copy(alpha = 0.7f)))
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            h.days.forEach { day ->
+                Text(Fmt.jalaliYear(day.year, h.monthDay).takeLast(2), color = p.inkFaint, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+            }
         }
     }
 }
