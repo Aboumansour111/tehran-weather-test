@@ -65,7 +65,7 @@ private class Particle(val x: Float, val y: Float, val k: Int, val size: Float, 
  * fog bands and storm flashes. Static frame when [reduceMotion].
  */
 @Composable
-fun SkyBackground(sky: Sky, day: Boolean, modifier: Modifier = Modifier, reduceMotion: Boolean = rememberReduceMotion()) {
+fun SkyBackground(sky: Sky, day: Boolean, modifier: Modifier = Modifier, celestialAlpha: Float = 1f, reduceMotion: Boolean = rememberReduceMotion()) {
     val particles = remember(sky) {
         val r = Random(sky.ordinal + 7)
         val n = when (sky) {
@@ -90,11 +90,13 @@ fun SkyBackground(sky: Sky, day: Boolean, modifier: Modifier = Modifier, reduceM
         // Celestial body
         val clearish = sky == Sky.CLEAR || sky == Sky.PARTLY
         if (day && (clearish || sky == Sky.DUST)) {
-            val c = Offset(w * 0.22f, h * 0.13f)
+            // Small and high, inside the hero band only; fades as content scrolls over it.
+            val c = Offset(w * 0.16f, kotlin.math.min(h * 0.075f, w * 0.17f))
             val pulse = 1f + 0.04f * sin(t * 2f * PI.toFloat() * 6f)
             val glowColor = if (sky == Sky.DUST) Color(0xFFFFC27A) else Color(0xFFFFE6A3)
-            drawCircle(Brush.radialGradient(listOf(glowColor.copy(alpha = 0.55f), Color.Transparent), c, w * 0.62f * pulse), w * 0.62f * pulse, c)
-            drawCircle(Brush.radialGradient(listOf(Color.White, glowColor), c, w * 0.11f), w * 0.11f, c)
+            val a = celestialAlpha.coerceIn(0f, 1f)
+            drawCircle(Brush.radialGradient(listOf(glowColor.copy(alpha = 0.4f * a), Color.Transparent), c, w * 0.34f * pulse), w * 0.34f * pulse, c)
+            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = a), glowColor.copy(alpha = a)), c, w * 0.065f), w * 0.065f, c)
         } else if (!day) {
             if (clearish) {
                 particles.forEach { p ->
@@ -102,10 +104,11 @@ fun SkyBackground(sky: Sky, day: Boolean, modifier: Modifier = Modifier, reduceM
                     drawCircle(Color.White.copy(alpha = 0.7f * tw), 1.2f + p.size * 1.6f, Offset(p.x * w, p.y * h * 0.6f))
                 }
             }
-            val m = Offset(w * 0.24f, h * 0.12f)
-            drawCircle(Brush.radialGradient(listOf(Color(0x55C9D6FF), Color.Transparent), m, w * 0.4f), w * 0.4f, m)
-            drawCircle(Color(0xFFF1F3FF), w * 0.075f, m)
-            drawCircle(colors[0].copy(alpha = 0.9f), w * 0.068f, Offset(m.x + w * 0.035f, m.y - w * 0.02f))
+            val m = Offset(w * 0.16f, kotlin.math.min(h * 0.075f, w * 0.17f))
+            val a = celestialAlpha.coerceIn(0f, 1f)
+            drawCircle(Brush.radialGradient(listOf(Color(0x55C9D6FF).copy(alpha = 0.33f * a), Color.Transparent), m, w * 0.28f), w * 0.28f, m)
+            drawCircle(Color(0xFFF1F3FF).copy(alpha = a), w * 0.055f, m)
+            drawCircle(colors[0].copy(alpha = 0.9f * a), w * 0.05f, Offset(m.x + w * 0.026f, m.y - w * 0.015f))
         }
         // Clouds
         val cloudCount = when (sky) {

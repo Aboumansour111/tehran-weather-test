@@ -1,5 +1,10 @@
 package ir.tehranweather.test.ui
 
+import androidx.compose.ui.draw.rotate
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,6 +62,8 @@ fun StationsScreen(
     onToggleFavorite: (String) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    var openProvinces by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val collapse = ProvinceCollapse(openProvinces.toSet())
     val results = remember(state.stations, query) { StationParsers.search(state.stations, query) }
     val groups = remember(results) { StationParsers.groupByProvince(results) }
     val favs = remember(state.stations, state.favorites) {
@@ -100,9 +107,18 @@ fun StationsScreen(
                     item { Text(UiText.NOT_FOUND, color = Glass.textDim, modifier = Modifier.padding(24.dp)) }
                 }
                 groups.forEach { (province, list) ->
-                    stickyHeader(key = "h_$province") { Header(province + "  ·  " + Fmt.int(list.size)) }
-                    items(list, key = { "s_" + it.id }) { st ->
-                        StationRow(st, state, st.id in state.favorites, onSelect, onToggleFavorite)
+                    val open = collapse.isExpanded(province, query)
+                    stickyHeader(key = "h_$province") {
+                        ProvinceHeader(province + "  ·  " + Fmt.int(list.size), open, toggleable = query.isBlank()) {
+                            openProvinces = collapse.toggle(province).expanded.toList()
+                        }
+                    }
+                    if (open) {
+                        items(list, key = { "s_" + it.id }) { st ->
+                            Box(Modifier.animateItem()) {
+                                StationRow(st, state, st.id in state.favorites, onSelect, onToggleFavorite)
+                            }
+                        }
                     }
                 }
                 item { Spacer(Modifier.navigationBarsPadding().height(16.dp)) }
@@ -120,6 +136,20 @@ private fun Header(text: String) {
         fontWeight = FontWeight.Bold,
         modifier = Modifier.fillMaxWidth().background(Color(0xF00E1B3D)).padding(horizontal = 20.dp, vertical = 8.dp),
     )
+}
+
+@Composable
+private fun ProvinceHeader(text: String, open: Boolean, toggleable: Boolean, onToggle: () -> Unit) {
+    val rot by animateFloatAsState(if (open) 180f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "chev")
+    Row(
+        Modifier.fillMaxWidth().background(Color(0xF00E1B3D))
+            .clickable(enabled = toggleable, onClick = onToggle)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, color = Glass.accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = Glass.textDim, modifier = Modifier.rotate(rot))
+    }
 }
 
 @Composable

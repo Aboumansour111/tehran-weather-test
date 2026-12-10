@@ -4,6 +4,7 @@ import ir.tehranweather.test.data.ForecastSource
 import ir.tehranweather.test.data.Sky
 import ir.tehranweather.test.data.WeatherCodes
 import ir.tehranweather.test.ui.Fmt
+import ir.tehranweather.test.ui.ProvinceCollapse
 import ir.tehranweather.test.ui.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,10 +14,24 @@ import java.io.File
 
 class SourceLabelsTest {
     @Test fun forecastLabelsAreExact() {
-        assertEquals("سازمان هواشناسی", ForecastSource.IRIMO.label)
+        assertEquals("هواشناسی ایران", ForecastSource.IRIMO.label)
+        assertEquals("هواشناسی ایران", UiText.SOURCE_IRIMO)
+        assertEquals("مقایسه", UiText.COMPARE)
+        assertFalse(UiText.all.any { it.contains("سازمان") })
         assertEquals("مدل خارجی", ForecastSource.MODEL.label)
         assertEquals("مدل خارجی", UiText.SOURCE_MODEL)
         assertFalse(UiText.all.any { it.contains("منبع:") })
+    }
+
+    @Test fun provincesStartCollapsedAndSearchExpands() {
+        val c = ProvinceCollapse()
+        assertFalse(c.isExpanded("تهران", ""))
+        assertTrue(c.isExpanded("تهران", "مهر"))
+        val o = c.toggle("تهران")
+        assertTrue(o.isExpanded("تهران", ""))
+        assertFalse(o.isExpanded("فارس", ""))
+        assertFalse(o.toggle("تهران").isExpanded("تهران", ""))
+        assertTrue(ProvinceCollapse.FAVORITES_EXPANDED)
     }
 
     @Test fun noVendorOrTechnicalWordingInUiStrings() {

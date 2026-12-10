@@ -66,7 +66,7 @@ data class OpenMeteoData(
 
 /** Which forecast the user is looking at. Labels are shown verbatim in the UI. */
 enum class ForecastSource(val label: String) {
-    IRIMO("سازمان هواشناسی"),
+    IRIMO("هواشناسی ایران"),
     MODEL("مدل خارجی"),
 }
 

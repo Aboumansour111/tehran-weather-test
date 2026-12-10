@@ -26,7 +26,7 @@ object UiText {
     const val LOADING = "در حال دریافت…"
     const val NO_DATA = "فعلاً داده‌ای نرسید. صفحه را پایین بکشید تا دوباره تلاش کنیم."
     const val RETRY = "تلاش دوباره"
-    const val NO_IRIMO_FORECAST = "پیش‌بینی سازمان هواشناسی برای این ایستگاه فعلاً منتشر نشده است."
+    const val NO_IRIMO_FORECAST = "پیش‌بینی هواشناسی ایران برای این ایستگاه فعلاً منتشر نشده است."
     const val NO_MODEL_FORECAST = "پیش‌بینی مدل خارجی برای این ایستگاه در دسترس نیست."
     const val STATIONS = "ایستگاه‌ها"
     const val SEARCH_HINT = "جستجوی ایستگاه، شهر یا استان…"

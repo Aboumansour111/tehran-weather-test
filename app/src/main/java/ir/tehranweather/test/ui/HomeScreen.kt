@@ -1,5 +1,10 @@
 package ir.tehranweather.test.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -96,6 +101,7 @@ fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
+            .background(Color(0x47081430))
             .background(Brush.verticalGradient(listOf(Glass.fillStrong, Glass.fill)))
             .border(BorderStroke(1.dp, Glass.stroke), RoundedCornerShape(28.dp))
             .padding(18.dp),
@@ -125,10 +131,15 @@ fun HomeScreen(
     val day = isDay(snap)
     val sky = skyOf(snap)
     Box(Modifier.fillMaxSize()) {
-        SkyBackground(sky, day, Modifier.fillMaxSize())
+        val listState = rememberLazyListState()
+        val celestial by remember {
+            derivedStateOf { if (listState.firstVisibleItemIndex > 1) 0f else if (listState.firstVisibleItemIndex == 1) 0.4f else 1f - kotlin.math.min(listState.firstVisibleItemScrollOffset / 300f, 0.6f) }
+        }
+        SkyBackground(sky, day, Modifier.fillMaxSize(), celestialAlpha = celestial)
         PullToRefreshBox(isRefreshing = state.loading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxSize().statusBarsPadding(),
+                state = listState,
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 item {
@@ -240,15 +251,17 @@ private fun HourlyCard(hours: List<HourlyPoint>, modifier: Modifier = Modifier) 
     val lo = tempsKnown.min()
     val hi = tempsKnown.max()
     val stepDp = 46.dp
+    val edgeDp = 14.dp // keeps the outermost hour/temperature labels from being clipped
     GlassCard(modifier) {
         CardTitle(UiText.HOURLY, UiText.SOURCE_MODEL)
         Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            Canvas(Modifier.width(stepDp * pts.size).height(150.dp)) {
+            Canvas(Modifier.width(stepDp * pts.size + edgeDp * 2).height(150.dp)) {
                 val step = stepDp.toPx()
+                val edge = edgeDp.toPx()
                 val top = 26.dp.toPx()
                 val bottom = size.height - 44.dp.toPx()
                 val span = max(hi - lo, 1.0)
-                fun x(i: Int) = size.width - step / 2 - i * step
+                fun x(i: Int) = size.width - edge - step / 2 - i * step
                 fun y(t: Double) = (bottom - (t - lo) / span * (bottom - top)).toFloat()
                 val xy = pts.mapIndexedNotNull { i, p -> p.tempC?.let { Offset(x(i), y(it)) } }
                 val line = Path()
@@ -301,16 +314,22 @@ private fun SourceTabs(selected: ForecastSource?, onSource: (ForecastSource?) ->
         Modifier.fillMaxWidth().clip(CircleShape).background(Color.Black.copy(alpha = 0.18f)).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        val scale = LocalDensity.current.fontScale
+        // Cap growth so the three labels always fit one pill row at font scale 1.0–1.3.
+        val fs = (13f * kotlin.math.min(scale, 1.1f) / scale).sp
         items.forEach { (src, label) ->
             val on = src == selected
             Box(
-                Modifier.weight(1f).clip(CircleShape)
+                Modifier.weight(if (src == ForecastSource.IRIMO) 1.35f else 1f).clip(CircleShape)
                     .background(if (on) Color.White.copy(alpha = 0.9f) else Color.Transparent)
                     .clickable { onSource(src) }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 8.dp, horizontal = 2.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = if (on) Color(0xFF13234A) else Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Text(
+                    label, color = if (on) Color(0xFF13234A) else Color.White, style = MaterialTheme.typography.labelLarge,
+                    fontSize = fs, maxLines = 1, softWrap = false, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
@@ -337,7 +356,7 @@ private fun ForecastCard(s: WeatherSnapshot, source: ForecastSource?, onSource: 
             return@GlassCard
         }
         if (source == null) {
-            Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Legend(Color.White, UiText.SOURCE_IRIMO)
                 Spacer(Modifier.width(14.dp))
                 Legend(Glass.model, UiText.SOURCE_MODEL)

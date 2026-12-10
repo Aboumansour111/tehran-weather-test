@@ -31,7 +31,7 @@ import ir.tehranweather.test.data.Sky
 
 /** Credits and licenses. The only screen that may name the external model's provider (CC BY 4.0 attribution). */
 object Credits {
-    const val DATA_IRIMO = "دمای فعلی، وضعیت جوی و «پیش‌بینی سازمان هواشناسی» از سامانه عمومی سازمان هواشناسی کشور (webapp.irimo.ir) دریافت می‌شود."
+    const val DATA_IRIMO = "دمای فعلی، وضعیت جوی و «پیش‌بینی هواشناسی ایران» از سامانه عمومی سازمان هواشناسی کشور (webapp.irimo.ir) دریافت می‌شود."
     const val DATA_MODEL = "«مدل خارجی»: Weather data by Open-Meteo.com — مجوز CC BY 4.0. نمودار ساعتی و پیش‌بینی هفت‌روزه مدل از این منبع است."
     const val FONTS = "قلم‌ها: وزیرمتن (Vazirmatn، صابر راستی‌کردار) و لاله‌زار (Lalezar، برنا ایزدپناه) — هر دو با مجوز SIL Open Font License 1.1."
     const val DISCLAIMER = "این برنامه وابسته به سازمان هواشناسی نیست. برای تصمیم‌های حساس، اطلاعیه‌ها و هشدارهای رسمی را ببینید."
