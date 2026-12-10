@@ -204,11 +204,12 @@ private fun ZoomMap(points: List<MapPoint>, layer: MapLayer, onSelect: (Station)
     val rows = (cols / NationalMap.aspect).toInt()
     val ink = p.ink
     val field by produceState<ImageBitmap?>(null, points, layer, ink) {
-        value = withContext(Dispatchers.Default) {
+        val bmp = withContext(Dispatchers.Default) {
             val f = NationalMap.field(points, layer, cols, rows)
             val px = IntArray(f.size) { fieldArgb(layer, f[it], ink) }
             android.graphics.Bitmap.createBitmap(px, cols, rows, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
         }
+        value = bmp
     }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
