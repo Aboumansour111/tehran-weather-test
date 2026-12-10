@@ -87,3 +87,36 @@ class SeaAndHistoryTest {
         assertTrue(UiText.all.contains(UiText.ON_THIS_DAY))
     }
 }
+
+/** 0.8.0: the national map has province outlines, a smooth field clipped to Iran, and zoom. */
+class MapFieldTest {
+    private val provinces = ir.tehranweather.test.data.ProvinceShapes.parse(java.io.File("src/main/assets/provinces.txt").readText())
+
+    @Test fun allProvincesLoad() {
+        assertEquals(31, provinces.size)
+        assertTrue(provinces.any { it.name == "تهران" })
+        assertTrue(provinces.all { p -> p.rings.all { it.size % 2 == 0 } })
+    }
+
+    @Test fun borderContainsCitiesAndNotNeighbours() {
+        ir.tehranweather.test.data.NationalMap.CITIES.forEach { (n, lat, lon) -> assertTrue(n, ir.tehranweather.test.data.NationalMap.inside(lat, lon)) }
+        assertTrue(!ir.tehranweather.test.data.NationalMap.inside(33.31, 44.36)) // Baghdad
+        assertTrue(!ir.tehranweather.test.data.NationalMap.inside(25.27, 55.30)) // Dubai
+    }
+
+    @Test fun fieldIsNaNOutsideAndSmoothInside() {
+        val st = ir.tehranweather.test.data.Station(id = "1", nameFa = "تهران", nameEn = "Tehran", lat = 35.69, lon = 51.39, provinceId = 1)
+        val r = ir.tehranweather.test.data.StationTemp(stationId = "1", tempC = 5.0, cloudCover = 100)
+        val pts = listOf(ir.tehranweather.test.data.MapPoint(st, 3, r))
+        val f = ir.tehranweather.test.data.NationalMap.field(pts, ir.tehranweather.test.data.MapLayer.CLOUD, 40, 36)
+        assertTrue(f[0].isNaN()) // north-west corner is outside Iran
+        assertTrue(f.any { !it.isNaN() && it > 2.9f })
+    }
+
+    @Test fun clearSkyIsTransparent() {
+        val ink = androidx.compose.ui.graphics.Color.White
+        assertEquals(0, ir.tehranweather.test.ui.fieldArgb(ir.tehranweather.test.data.MapLayer.PRECIP, 0f, ink))
+        assertTrue(ir.tehranweather.test.ui.fieldArgb(ir.tehranweather.test.data.MapLayer.PRECIP, 3f, ink) != 0)
+        assertEquals(0, ir.tehranweather.test.ui.fieldArgb(ir.tehranweather.test.data.MapLayer.CLOUD, Float.NaN, ink))
+    }
+}

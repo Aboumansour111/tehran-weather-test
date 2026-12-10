@@ -91,7 +91,8 @@ object UiText {
     const val DETAILS_ERROR = "دریافت جزئیات ممکن نشد. اتصال اینترنت را بررسی کنید."
     const val NO_COORDS = "برای این ایستگاه مختصات ثبت نشده است."
     const val MODEL_NOTE = "مقادیر تخمینی مدل برای محل ایستگاه"
-    const val MAP_HINT = "روی هر نقطه بزنید تا آن ایستگاه باز شود."
+    const val MAP_HINT = "با دو انگشت بزرگ و جابه‌جا کنید یا دوبار بزنید؛ روی هر نقطه بزنید تا ایستگاه باز شود."
+    const val RESET_ZOOM = "اندازهٔ اول"
     const val NO_CLOUD = "صاف"
     const val LEVEL_LOW = "کم"
     const val LEVEL_MID = "متوسط"
@@ -122,7 +123,7 @@ object UiText {
         EXTREMES_REFRESH_FAILED, STATION_WORD,
         DETAILS, MAP, LAYER_CLOUD, LAYER_PRECIP, LAYER_THUNDER, CLOUDS, CLOUD_LOW, CLOUD_MID, CLOUD_HIGH, THUNDER_RISK, UV, UV_MAX,
         DEW_POINT, PRESSURE, GUSTS, FREEZING_LEVEL, SUNSHINE, EVAPORATION, SOIL_TEMP, SOIL_MOISTURE, AIR_QUALITY, AQI, DUST, PM25,
-        PM10, OZONE, NO2, SO2, CO, UG, NEXT_24H, DETAILS_LOADING, DETAILS_ERROR, NO_COORDS, MODEL_NOTE, MAP_HINT, NO_CLOUD,
+        PM10, OZONE, NO2, SO2, CO, UG, NEXT_24H, DETAILS_LOADING, DETAILS_ERROR, NO_COORDS, MODEL_NOTE, MAP_HINT, RESET_ZOOM, NO_CLOUD,
         LEVEL_LOW, LEVEL_MID, LEVEL_HIGH, CLOUD_FULL, NO_PRECIP, NO_THUNDER,
         SEA, WAVE_HEIGHT, WAVE_PERIOD, SEA_TEMP, WAVE_MAX, ON_THIS_DAY, AVG_MAX, AVG_MIN, RECORD_HIGH, RECORD_LOW,
         TODAY_VS_AVG, WARMER, COLDER, SAME_AS_AVG,

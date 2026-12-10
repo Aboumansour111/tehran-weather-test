@@ -23,6 +23,77 @@ object NationalMap {
     /** Width / height of the drawing so the country is not stretched. */
     val aspect: Float get() = (((LON_MAX - LON_MIN) * MID_LAT_COS) / (LAT_MAX - LAT_MIN)).toFloat()
 
+
+    /** Iran's border as lon, lat pairs (Natural Earth, simplified, public domain). */
+    val BORDER: DoubleArray = doubleArrayOf(53.92, 37.2, 54.8, 37.39, 55.51, 37.96, 56.18, 37.94, 56.62, 38.12, 57.33, 38.03, 58.44, 37.52, 59.23, 37.41, 60.38, 36.53, 61.12, 36.49, 61.21, 35.65, 60.8, 34.4, 60.53, 33.68, 60.96, 33.53, 60.54, 32.98, 60.86, 32.18, 60.94, 31.55, 61.7, 31.38, 61.78, 30.74, 60.87, 29.83, 61.37, 29.3, 61.77, 28.7, 62.73, 28.26, 62.76, 27.38, 63.23, 27.22, 63.32, 26.76, 61.87, 26.24, 61.5, 25.08, 59.62, 25.38, 58.53, 25.61, 57.4, 25.74, 56.97, 26.97, 56.49, 27.14, 55.72, 26.96, 54.72, 26.48, 53.49, 26.81, 52.48, 27.58, 51.52, 27.87, 50.85, 28.81, 50.12, 30.15, 49.58, 29.99, 48.94, 30.32, 48.57, 29.93, 48.01, 30.45, 48.0, 30.99, 47.69, 30.98, 47.85, 31.71, 47.33, 32.47, 46.11, 33.02, 45.42, 33.97, 45.65, 34.75, 46.15, 35.09, 46.08, 35.68, 45.42, 35.98, 44.77, 37.17, 44.23, 37.97, 44.42, 38.28, 44.11, 39.43, 44.79, 39.71, 44.95, 39.34, 45.46, 38.87, 46.14, 38.74, 46.51, 38.77, 47.69, 39.51, 48.06, 39.58, 48.36, 39.29, 48.01, 38.79, 48.63, 38.27, 48.88, 38.32, 49.2, 37.58, 50.15, 37.37, 50.84, 36.87, 52.26, 36.7, 53.83, 36.97)
+
+    /** Large cities drawn as labels: name, lat, lon. */
+    val CITIES: List<Triple<String, Double, Double>> = listOf(
+        Triple("تهران", 35.69, 51.39), Triple("مشهد", 36.30, 59.60), Triple("اصفهان", 32.65, 51.67),
+        Triple("شیراز", 29.59, 52.58), Triple("تبریز", 38.08, 46.29), Triple("اهواز", 31.32, 48.67),
+        Triple("کرمان", 30.28, 57.08), Triple("زاهدان", 29.50, 60.86), Triple("بندرعباس", 27.18, 56.27),
+        Triple("رشت", 37.28, 49.58), Triple("کرمانشاه", 34.31, 47.07), Triple("یزد", 31.90, 54.37),
+    )
+
+    /** True when the point lies inside the border (ray casting). */
+    fun inside(lat: Double, lon: Double): Boolean {
+        var c = false
+        val n = BORDER.size / 2
+        var j = n - 1
+        for (i in 0 until n) {
+            val xi = BORDER[2 * i]; val yi = BORDER[2 * i + 1]
+            val xj = BORDER[2 * j]; val yj = BORDER[2 * j + 1]
+            if ((yi > lat) != (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) c = !c
+            j = i
+        }
+        return c
+    }
+
+    /** Continuous value 0..3 for a point, so the field shades smoothly instead of in four steps. */
+    fun value(layer: MapLayer, r: StationTemp): Float? = when (layer) {
+        MapLayer.CLOUD -> r.cloudCover?.let { (it / 100f * 3f).coerceIn(0f, 3f) }
+        MapLayer.PRECIP -> {
+            val mm = r.precipMm
+            when {
+                mm != null && mm > 0.0 -> when {
+                    mm < 0.5 -> (1f + (mm / 0.5).toFloat() * 0.99f)
+                    mm < 2.5 -> (2f + ((mm - 0.5) / 2.0).toFloat() * 0.99f)
+                    else -> 3f
+                }
+                else -> precipLevel(mm, r.weatherCode)?.toFloat()
+            }
+        }
+        MapLayer.THUNDER -> level(layer, r)?.toFloat()
+    }
+
+    /**
+     * Smooth field on a [cols]×[rows] grid covering the drawing, row by row from the north-west corner.
+     * Each cell inside the border is the inverse-distance-weighted mean of the stations within [radiusDeg];
+     * cells outside the border or with no station nearby are NaN.
+     */
+    fun field(points: List<MapPoint>, layer: MapLayer, cols: Int, rows: Int, radiusDeg: Double = 1.3): FloatArray {
+        val vals = points.mapNotNull { p -> value(layer, p.reading)?.let { Triple(p.station.lat!!, p.station.lon!!, it) } }
+        val out = FloatArray(cols * rows) { Float.NaN }
+        val r2 = radiusDeg * radiusDeg
+        for (row in 0 until rows) {
+            val lat = LAT_MAX - (row + 0.5) / rows * (LAT_MAX - LAT_MIN)
+            for (col in 0 until cols) {
+                val lon = LON_MIN + (col + 0.5) / cols * (LON_MAX - LON_MIN)
+                if (!inside(lat, lon)) continue
+                var ws = 0.0; var vs = 0.0
+                for ((la, lo, v) in vals) {
+                    val dx = (lo - lon) * MID_LAT_COS; val dy = la - lat
+                    val d2 = dx * dx + dy * dy
+                    if (d2 > r2) continue
+                    val w = 1.0 / (d2 + 0.01)
+                    ws += w; vs += w * v
+                }
+                if (ws > 0) out[row * cols + col] = (vs / ws).toFloat()
+            }
+        }
+        return out
+    }
+
     /** 0 clear … 3 overcast. */
     fun cloudLevel(cover: Int?): Int? = when {
         cover == null -> null
@@ -79,4 +150,22 @@ object NationalMap {
             p to hypot(((x - fx) * k).toDouble(), (y - fy).toDouble())
         }.filter { it.second <= maxDist }.minByOrNull { it.second }?.first
     }
+}
+
+/** One province outline: its Persian name, where to put its label, and its rings as lon, lat pairs. */
+class Province(val name: String, val labelLat: Double, val labelLon: Double, val rings: List<DoubleArray>)
+
+object ProvinceShapes {
+    /** Asset with one province per line: name|labelLon,labelLat|ring;ring (geoBoundaries ADM1, ODbL, simplified). */
+    const val ASSET = "provinces.txt"
+
+    fun parse(text: String): List<Province> = text.lineSequence().mapNotNull { line ->
+        val parts = line.split('|')
+        if (parts.size != 3) return@mapNotNull null
+        val c = parts[1].split(',').mapNotNull { it.toDoubleOrNull() }
+        if (c.size != 2) return@mapNotNull null
+        val rings = parts[2].split(';').map { r -> r.split(',').mapNotNull { it.toDoubleOrNull() }.toDoubleArray() }
+            .filter { it.size >= 6 && it.size % 2 == 0 }
+        if (rings.isEmpty()) null else Province(parts[0], c[1], c[0], rings)
+    }.toList()
 }

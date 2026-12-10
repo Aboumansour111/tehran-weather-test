@@ -54,9 +54,9 @@ import kotlin.math.roundToInt
 /** Colour of level 0..3 on a layer, in the orsi palette (used by the map and the details strips). */
 fun layerColor(p: Orsi, layer: MapLayer, level: Int): Color {
     val scale = when (layer) {
-        MapLayer.CLOUD -> listOf(Color(0xFFF6C65B), Color(0xFFB9C3CF), Color(0xFF8592A3), Color(0xFF5A6575))
-        MapLayer.PRECIP -> listOf(p.ink.copy(alpha = 0.18f), Color(0xFF8FD3FF), Color(0xFF3E8ED0), Color(0xFF1F4FA8))
-        MapLayer.THUNDER -> listOf(p.ink.copy(alpha = 0.18f), Color(0xFFF6C65B), Color(0xFFE8735A), Color(0xFFB0306A))
+        MapLayer.CLOUD -> listOf(p.ink.copy(alpha = 0.14f), p.ink.copy(alpha = 0.35f), p.ink.copy(alpha = 0.6f), p.ink.copy(alpha = 0.9f))
+        MapLayer.PRECIP -> listOf(p.ink.copy(alpha = 0.14f), Color(0xFF3FB4FF), Color(0xFF2BC24A), Color(0xFFE5393B))
+        MapLayer.THUNDER -> listOf(p.ink.copy(alpha = 0.14f), Color(0xFFF6E05B), Color(0xFFF39A3A), Color(0xFFB0306A))
     }
     return scale[level.coerceIn(0, 3)]
 }
