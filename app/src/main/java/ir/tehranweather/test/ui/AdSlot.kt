@@ -1,5 +1,8 @@
 package ir.tehranweather.test.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,13 +21,14 @@ import ir.tehranweather.test.ads.AdsConfig
  * Renders nothing (zero height) while [AdsConfig.ENABLED] is false.
  */
 @Composable
-fun AdSlot(placement: AdPlacement, modifier: Modifier = Modifier) {
+fun AdSlot(placement: AdPlacement, modifier: Modifier = Modifier, container: Color = Color.Black.copy(alpha = 0.25f)) {
     if (!AdsConfig.ENABLED) return
     AndroidView(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(container)
             .height(50.dp),
         factory = { ctx -> FrameLayout(ctx).also { AdsConfig.manager.showBanner(placement, it) } },
     )

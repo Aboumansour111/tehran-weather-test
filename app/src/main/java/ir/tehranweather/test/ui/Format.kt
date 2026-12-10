@@ -36,11 +36,18 @@ object UiText {
     const val TODAY = "امروز"
     const val NOW = "اکنون"
     const val CHANCE = "احتمال بارش"
+    const val HOUR = "ساعت"
+    const val FEELS_COLDER = "سردتر از دمای واقعی"
+    const val FEELS_WARMER = "گرم‌تر از دمای واقعی"
+    const val FEELS_SAME = "هم‌اندازهٔ دمای واقعی"
+    const val SUNRISE = "طلوع"
+    const val SUNSET = "غروب"
 
     val all: List<String> get() = listOf(
         APP_NAME, SOURCE_IRIMO, SOURCE_MODEL, COMPARE, HOURLY, FORECAST, FEELS_LIKE, HUMIDITY, WIND, VISIBILITY, SUN,
         RAIN, MAX, MIN, UPDATED, ESTIMATE, OFFLINE, LOADING, NO_DATA, RETRY, NO_IRIMO_FORECAST, NO_MODEL_FORECAST,
-        STATIONS, SEARCH_HINT, FAVORITES, NOT_FOUND, ABOUT, TODAY, NOW, CHANCE,
+        STATIONS, SEARCH_HINT, FAVORITES, NOT_FOUND, ABOUT, TODAY, NOW, CHANCE, HOUR, FEELS_COLDER, FEELS_WARMER,
+        FEELS_SAME, SUNRISE, SUNSET,
     )
 }
 
