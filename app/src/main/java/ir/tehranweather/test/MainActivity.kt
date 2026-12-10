@@ -21,7 +21,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.tehranweather.test.ads.AdsConfig
 import ir.tehranweather.test.data.ExtremeKind
+import ir.tehranweather.test.ui.DetailsScreen
 import ir.tehranweather.test.ui.ExtremesScreen
+import ir.tehranweather.test.ui.MapScreen
 import ir.tehranweather.test.ui.AboutScreen
 import ir.tehranweather.test.ui.HomeScreen
 import ir.tehranweather.test.ui.Orsi
@@ -76,6 +78,8 @@ class MainActivity : ComponentActivity() {
                                 onSource = vm::setForecastSource,
                                 onOpenColdest = { vm.openExtremes(Screen.COLDEST) },
                                 onOpenWarmest = { vm.openExtremes(Screen.WARMEST) },
+                                onOpenDetails = vm::openDetails,
+                                onOpenMap = vm::openMap,
                             )
                             Screen.STATIONS -> StationsScreen(
                                 state = state,
@@ -96,6 +100,18 @@ class MainActivity : ComponentActivity() {
                                 state = state,
                                 onBack = { vm.open(Screen.HOME) },
                                 onReload = { vm.loadExtremes(force = true) },
+                                onSelect = vm::selectStation,
+                            )
+                            Screen.DETAILS -> DetailsScreen(
+                                state = state,
+                                onBack = { vm.open(Screen.HOME) },
+                                onReload = { vm.loadDetails(force = true) },
+                            )
+                            Screen.MAP -> MapScreen(
+                                state = state,
+                                onBack = { vm.open(Screen.HOME) },
+                                onReload = { vm.loadExtremes(force = true, needLayers = true) },
+                                onLayer = vm::setMapLayer,
                                 onSelect = vm::selectStation,
                             )
                         }

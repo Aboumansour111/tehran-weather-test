@@ -23,6 +23,10 @@ data class StationTemp(
     val stationId: String,
     val tempC: Double,
     val weatherCode: Int? = null,
+    /** Map layers (0.7.0+); null in sweeps saved by 0.6.x. */
+    val cloudCover: Int? = null,
+    val precipMm: Double? = null,
+    val cape: Double? = null,
 )
 
 /** One national sweep; shared by the coldest and the warmest screens and cached on disk. */
@@ -74,7 +78,7 @@ object NationalExtremes {
         val lats = batch.joinToString(",") { String.format(Locale.US, "%.4f", it.lat ?: 0.0) }
         val lons = batch.joinToString(",") { String.format(Locale.US, "%.4f", it.lon ?: 0.0) }
         return "https://api.open-meteo.com/v1/forecast?latitude=" + lats + "&longitude=" + lons +
-            "&current=temperature_2m,weather_code&timezone=Asia%2FTehran"
+            "&current=temperature_2m,weather_code,cloud_cover,precipitation,cape&timezone=Asia%2FTehran"
     }
 
     /**
@@ -97,7 +101,7 @@ object NationalExtremes {
             val cur = o["current"] as? JsonObject ?: return@forEachIndexed
             val t = cur.dbl("temperature_2m") ?: return@forEachIndexed
             if (t.isNaN()) return@forEachIndexed
-            out += StationTemp(st.id, t, cur.int("weather_code"))
+            out += StationTemp(st.id, t, cur.int("weather_code"), cur.int("cloud_cover"), cur.dbl("precipitation"), cur.dbl("cape"))
         }
         return out.distinctBy { it.stationId }
     }

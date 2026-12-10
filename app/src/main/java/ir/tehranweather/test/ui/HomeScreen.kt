@@ -149,6 +149,8 @@ fun HomeScreen(
     onSource: (ForecastSource?) -> Unit,
     onOpenColdest: () -> Unit = {},
     onOpenWarmest: () -> Unit = {},
+    onOpenDetails: () -> Unit = {},
+    onOpenMap: () -> Unit = {},
 ) {
     val p = LocalOrsi.current
     val snap = state.snapshot
@@ -177,6 +179,8 @@ fun HomeScreen(
                     DrawerEntry(UiText.STATIONS, p.panes[2]) { closeThen(onOpenStations) }
                     DrawerEntry(UiText.COLDEST_NOW, p.cool) { closeThen(onOpenColdest) }
                     DrawerEntry(UiText.WARMEST_NOW, p.warm) { closeThen(onOpenWarmest) }
+                    DrawerEntry(UiText.DETAILS, p.panes[0]) { closeThen(onOpenDetails) }
+                    DrawerEntry(UiText.MAP, p.panes[1]) { closeThen(onOpenMap) }
                     DrawerEntry(UiText.ABOUT, p.panes[3]) { closeThen(onOpenAbout) }
                 }
             }

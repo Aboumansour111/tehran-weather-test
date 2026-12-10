@@ -3,7 +3,11 @@ package ir.tehranweather.test.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import ir.tehranweather.test.data.DetailsParser
 import ir.tehranweather.test.data.ExtremesResult
+import ir.tehranweather.test.data.MapLayer
+import ir.tehranweather.test.data.NationalMap
+import ir.tehranweather.test.data.StationDetails
 import ir.tehranweather.test.data.ForecastSource
 import ir.tehranweather.test.data.NationalExtremes
 import ir.tehranweather.test.data.Prefs
@@ -21,7 +25,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** PICK = first-launch onboarding station picker (no saved station yet). */
-enum class Screen { HOME, STATIONS, ABOUT, PICK, COLDEST, WARMEST }
+enum class Screen { HOME, STATIONS, ABOUT, PICK, COLDEST, WARMEST, DETAILS, MAP }
 
 /** Shared state of the coldest/warmest screens (one sweep serves both). */
 data class ExtremesUi(
@@ -32,6 +36,14 @@ data class ExtremesUi(
     /** The last attempt failed (nothing new arrived). */
     val error: Boolean = false,
     /** [result] is an older saved sweep shown because the network failed. */
+    val offline: Boolean = false,
+)
+
+/** State of the per-station "more details" screen. */
+data class DetailsUi(
+    val details: StationDetails? = null,
+    val loading: Boolean = false,
+    val error: Boolean = false,
     val offline: Boolean = false,
 )
 
@@ -47,6 +59,8 @@ data class WeatherUiState(
     val forecastSource: ForecastSource? = ForecastSource.IRIMO,
     val screen: Screen = Screen.HOME,
     val extremes: ExtremesUi = ExtremesUi(),
+    val details: DetailsUi = DetailsUi(),
+    val mapLayer: MapLayer = MapLayer.CLOUD,
 )
 
 /** Pure state reduction after a refresh; unit-tested. A refresh for another station is ignored. */
@@ -69,6 +83,7 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
     private var refreshJob: Job? = null
     private var publicLoadedAt = 0L
     private var extremesJob: Job? = null
+    private var detailsJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -135,15 +150,48 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
         loadExtremes(force = false)
     }
 
+    /** The national cloud / precipitation / thunder map shares the coldest/warmest sweep and its cache. */
+    fun openMap() {
+        open(Screen.MAP)
+        loadExtremes(force = false, needLayers = true)
+    }
+
+    fun setMapLayer(l: MapLayer) = _state.update { it.copy(mapLayer = l) }
+
+    /** Opens "more details" for the current station; fetched only here, cached 30 minutes per station. */
+    fun openDetails() {
+        open(Screen.DETAILS)
+        loadDetails(force = false)
+    }
+
+    fun loadDetails(force: Boolean) {
+        val st = _state.value.station ?: return
+        if (detailsJob?.isActive == true) return
+        detailsJob = viewModelScope.launch {
+            val shown = _state.value.details.details?.takeIf { it.stationId == st.id }
+            val cached = shown ?: repo.loadDetailsCache(st.id)
+            _state.update { it.copy(details = DetailsUi(details = cached)) }
+            if (!force && cached != null && DetailsParser.isFresh(cached.fetchedAtMillis, System.currentTimeMillis())) return@launch
+            _state.update { it.copy(details = it.details.copy(loading = true, error = false)) }
+            val d = repo.fetchDetails(st)
+            _state.update { s ->
+                if (s.station?.id != st.id) s
+                else if (d != null) s.copy(details = DetailsUi(details = d))
+                else s.copy(details = s.details.copy(loading = false, error = true, offline = s.details.details != null))
+            }
+        }
+    }
+
     /** Uses the shared 30-minute cache unless [force]; offline keeps showing the last sweep. */
-    fun loadExtremes(force: Boolean) {
+    fun loadExtremes(force: Boolean, needLayers: Boolean = false) {
         if (extremesJob?.isActive == true) return
         extremesJob = viewModelScope.launch {
             val cached = _state.value.extremes.result ?: repo.loadExtremesCache()
             if (cached != null && _state.value.extremes.result == null) {
                 _state.update { it.copy(extremes = it.extremes.copy(result = cached)) }
             }
-            if (!force && cached != null && NationalExtremes.isFresh(cached.fetchedAtMillis, System.currentTimeMillis())) {
+            val layersOk = !needLayers || (cached != null && NationalMap.hasLayers(cached))
+            if (!force && cached != null && layersOk && NationalExtremes.isFresh(cached.fetchedAtMillis, System.currentTimeMillis())) {
                 _state.update { it.copy(extremes = it.extremes.copy(error = false, offline = false)) }
                 return@launch
             }

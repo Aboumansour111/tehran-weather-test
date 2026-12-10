@@ -117,6 +117,24 @@ class WeatherRepository(private val context: Context) {
         runCatching { if (extremesFile.exists()) NationalExtremes.decode(extremesFile.readText()) else null }.getOrNull()
     }
 
+    private fun detailsFile(stationId: String) = File(cacheDir, "details_$stationId.json")
+
+    /** More details + air quality for one station; both requests run together. Saved when anything arrived. */
+    suspend fun fetchDetails(station: Station): StationDetails? = coroutineScope {
+        val lat = station.lat ?: return@coroutineScope null
+        val lon = station.lon ?: return@coroutineScope null
+        val now = System.currentTimeMillis()
+        val fc = async(Dispatchers.IO) { get(DetailsParser.forecastUrl(lat, lon), irimo = false)?.let { DetailsParser.parseForecast(it, station.id, now) } }
+        val air = async(Dispatchers.IO) { get(DetailsParser.airUrl(lat, lon), irimo = false)?.let { DetailsParser.parseAir(it) } }
+        val d = DetailsParser.combine(fc.await(), air.await(), station.id, now)
+        if (d != null) withContext(Dispatchers.IO) { writeAtomic(detailsFile(station.id), DetailsParser.encode(d)) }
+        d
+    }
+
+    suspend fun loadDetailsCache(stationId: String): StationDetails? = withContext(Dispatchers.IO) {
+        runCatching { detailsFile(stationId).takeIf { it.exists() }?.let { DetailsParser.decode(it.readText()) } }.getOrNull()
+    }
+
     private fun get(url: String, irimo: Boolean): String? = try {
         val b = Request.Builder().url(url)
         if (irimo) b.header("Accept-Language", ACCEPT_LANGUAGE)
