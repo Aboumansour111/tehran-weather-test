@@ -12,7 +12,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.snap
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -20,6 +22,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.tehranweather.test.ads.AdsConfig
 import ir.tehranweather.test.ui.AboutScreen
 import ir.tehranweather.test.ui.HomeScreen
+import ir.tehranweather.test.ui.Orsi
+import ir.tehranweather.test.ui.isDay
+import ir.tehranweather.test.ui.rememberReduceMotion
+import ir.tehranweather.test.ui.skyOf
 import ir.tehranweather.test.ui.Screen
 import ir.tehranweather.test.ui.StationsScreen
 import ir.tehranweather.test.ui.WeatherTheme
@@ -37,12 +43,21 @@ class MainActivity : ComponentActivity() {
         if (AdsConfig.ENABLED) AdsConfig.manager.initialize(this)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                WeatherTheme {
-                    val state by vm.state.collectAsStateWithLifecycle()
+                val state by vm.state.collectAsStateWithLifecycle()
+                val night = !isDay(state.snapshot)
+                val reduceMotion = rememberReduceMotion()
+                LaunchedEffect(night) {
+                    // Day paper needs dark status-bar icons; night ink needs light ones.
+                    val bar = if (night) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    enableEdgeToEdge(statusBarStyle = bar, navigationBarStyle = bar)
+                }
+                WeatherTheme(Orsi.of(night, skyOf(state.snapshot))) {
                     BackHandler(enabled = state.screen != Screen.HOME) { vm.open(Screen.HOME) }
                     AnimatedContent(
                         targetState = state.screen,
-                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        transitionSpec = {
+                            if (reduceMotion) fadeIn(snap()) togetherWith fadeOut(snap()) else fadeIn() togetherWith fadeOut()
+                        },
                         label = "screen",
                     ) { screen ->
                         when (screen) {

@@ -13,8 +13,8 @@ android {
         applicationId = "ir.tehranweather.test"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.2.1"
+        versionCode = 6
+        versionName = "0.5.0"
     }
 
     buildTypes {

@@ -5,3 +5,4 @@
 - `public_sample.json`: 3 rows copied unchanged from `public.json`.
 - `open_meteo_sample.json`: older external-model response (current + daily).
 - `open_meteo_full_sample.json`: external-model response of the app's current URL (current, 48 hourly, 7 daily, sunrise/sunset) for 35.693,51.309.
+- `open_meteo_precip_sample.json`: external-model response of the 0.5.0 URL (adds hourly precipitation, daily precipitation_sum and snowfall_sum) for Rasht 37.2808,49.5832, captured 2026-12-10.

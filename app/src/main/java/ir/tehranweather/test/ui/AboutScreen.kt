@@ -39,21 +39,21 @@ object Credits {
 
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        SkyBackground(Sky.CLEAR, day = false, modifier = Modifier.fillMaxSize())
+    val p = LocalOrsi.current
+    Box(Modifier.fillMaxSize().background(p.bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = Color.White) }
-                Text(UiText.ABOUT, color = Color.White, style = MaterialTheme.typography.headlineSmall)
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = p.ink) }
+                Text(UiText.ABOUT, color = p.ink, style = MaterialTheme.typography.headlineSmall)
             }
             Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                WeatherGlyph(Sky.PARTLY, true, Modifier.size(96.dp))
-                Text(UiText.APP_NAME, color = Color.White, style = MaterialTheme.typography.displaySmall)
-                Text("نسخه " + Digits.toPersian(BuildConfig.VERSION_NAME), color = Glass.textDim, style = MaterialTheme.typography.bodyMedium)
+                WeatherGlyph(Sky.PARTLY, true, Modifier.size(96.dp), cloud = p.ink.copy(alpha = 0.55f), moonCutout = p.bg)
+                Text(UiText.APP_NAME, color = p.ink, style = MaterialTheme.typography.displaySmall)
+                Text("نسخه " + Digits.toPersian(BuildConfig.VERSION_NAME), color = p.inkDim, style = MaterialTheme.typography.bodyMedium)
             }
-            GlassCard(Modifier.padding(horizontal = 16.dp)) {
+            OrsiCard(Modifier.padding(horizontal = 16.dp)) {
                 listOf(Credits.DATA_IRIMO, Credits.DATA_MODEL, Credits.FONTS, Credits.DISCLAIMER).forEach {
-                    Text(it, color = Color.White, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
+                    Text(it, color = p.ink, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
                 }
             }
             Spacer(Modifier.height(24.dp).background(Color.Transparent))

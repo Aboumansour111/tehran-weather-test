@@ -11,7 +11,7 @@ object UiText {
     val SOURCE_MODEL = ForecastSource.MODEL.label
     const val COMPARE = "مقایسه"
     const val HOURLY = "۴۸ ساعت آینده"
-    const val FORECAST = "پیش‌بینی روزهای آینده"
+    const val FORECAST = "پیش‌بینی روزانه"
     const val FEELS_LIKE = "دمای محسوس"
     const val HUMIDITY = "رطوبت"
     const val WIND = "باد"
@@ -36,11 +36,16 @@ object UiText {
     const val TODAY = "امروز"
     const val NOW = "اکنون"
     const val CHANCE = "احتمال بارش"
+    const val PRECIP = "بارش"
+    const val HOURLY_PRECIP = "بارش ساعتی · میلی‌متر"
+    const val SNOW = "برف"
+    const val MM = "میلی‌متر"
+    const val CM = "سانتی‌متر"
 
     val all: List<String> get() = listOf(
         APP_NAME, SOURCE_IRIMO, SOURCE_MODEL, COMPARE, HOURLY, FORECAST, FEELS_LIKE, HUMIDITY, WIND, VISIBILITY, SUN,
         RAIN, MAX, MIN, UPDATED, ESTIMATE, OFFLINE, LOADING, NO_DATA, RETRY, NO_IRIMO_FORECAST, NO_MODEL_FORECAST,
-        STATIONS, SEARCH_HINT, FAVORITES, NOT_FOUND, ABOUT, TODAY, NOW, CHANCE,
+        STATIONS, SEARCH_HINT, FAVORITES, NOT_FOUND, ABOUT, TODAY, NOW, CHANCE, PRECIP, HOURLY_PRECIP, SNOW, MM, CM,
     )
 }
 
@@ -68,6 +73,29 @@ object Fmt {
         if (v % 1.0 == 0.0) v.toInt().toString() else ((v * 10).roundToInt() / 10.0).toString(),
     ) + " میلی‌متر"
 
+    /** Persian decimal with one fraction digit at most: 0.3 -> "۰٫۳", 4.0 -> "۴". */
+    fun decimal1(v: Double): String {
+        val r = (v * 10).roundToInt()
+        val whole = Digits.toPersian((r / 10).toString())
+        return if (r % 10 == 0) whole else whole + "٫" + Digits.toPersian((r % 10).toString())
+    }
+
+    /**
+     * Precipitation amount for captions, or null when there is nothing worth showing (null, 0, or < 0.05 mm).
+     * Below 10 mm one decimal is kept ("۰٫۳ میلی‌متر", "۲٫۱ میلی‌متر", "۴ میلی‌متر"); from 10 mm it is rounded.
+     */
+    fun precipAmount(mm: Double?): String? {
+        if (mm == null || mm.isNaN() || mm < 0.05) return null
+        val n = if (mm >= 10) Digits.toPersian(mm.roundToInt().toString()) else decimal1(mm)
+        return n + " " + UiText.MM
+    }
+
+    /** Snowfall in cm for captions, or null when below 0.1 cm. */
+    fun snowAmount(cm: Double?): String? {
+        if (cm == null || cm.isNaN() || cm < 0.1) return null
+        return UiText.SNOW + " " + decimal1(cm) + " " + UiText.CM
+    }
+
     fun hour(h: Int): String = Digits.toPersian(String.format(java.util.Locale.US, "%02d", h))
 
     fun clock(hhmm: String?): String = if (hhmm.isNullOrBlank()) "–" else Digits.toPersian(hhmm.take(5))
@@ -78,4 +106,15 @@ object Fmt {
         val names = listOf("شمال", "شمال‌شرق", "شرق", "جنوب‌شرق", "جنوب", "جنوب‌غرب", "غرب", "شمال‌غرب")
         return "از " + names[((deg % 360) / 45.0).roundToInt() % 8]
     }
+}
+
+/** Caption line under each day row: "بارانی · ٪۷۰ · ۴ میلی‌متر". Empty parts are dropped. */
+object DayCaption {
+    fun build(condition: String?, precipProbability: Int?, precipMm: Double?, snowCm: Double? = null): String? =
+        listOfNotNull(
+            condition?.trim()?.ifEmpty { null },
+            precipProbability?.takeIf { it > 0 }?.let { Fmt.percent(it) },
+            Fmt.precipAmount(precipMm),
+            Fmt.snowAmount(snowCm),
+        ).joinToString(" · ").ifEmpty { null }
 }

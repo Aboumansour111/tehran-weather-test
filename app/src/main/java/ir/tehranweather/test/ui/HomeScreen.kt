@@ -1,10 +1,11 @@
 package ir.tehranweather.test.ui
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -16,8 +17,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,14 +31,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,16 +48,20 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.tehranweather.test.ads.AdPlacement
 import ir.tehranweather.test.data.DailyForecast
+import ir.tehranweather.test.data.Digits
 import ir.tehranweather.test.data.ForecastMerge
 import ir.tehranweather.test.data.ForecastSource
 import ir.tehranweather.test.data.HourlyPoint
@@ -83,9 +93,10 @@ fun todayIsoTehran(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 private fun nowHourTehran(): Int = SimpleDateFormat("H", Locale.US)
     .apply { timeZone = TimeZone.getTimeZone("Asia/Tehran") }.format(Date()).toInt()
 
-/** Day/night from the model's flag, else today's sunrise/sunset, else 6–18. */
+/** Day/night: the model's flag while fresh (< 90 min), else today's sunrise/sunset, else 6–18. */
 fun isDay(s: WeatherSnapshot?): Boolean {
-    s?.isDay?.let { return it }
+    val fresh = s != null && System.currentTimeMillis() - s.fetchedAtMillis < 90 * 60_000L
+    if (fresh) s?.isDay?.let { return it }
     val h = nowHourTehran()
     val rise = s?.sunrise?.substringBefore(':')?.toIntOrNull() ?: 6
     val set = s?.sunset?.substringBefore(':')?.toIntOrNull() ?: 18
@@ -95,26 +106,28 @@ fun isDay(s: WeatherSnapshot?): Boolean {
 fun skyOf(s: WeatherSnapshot?): Sky =
     if (s == null) Sky.CLEAR else WeatherCodes.sky(if (s.currentFromIrimo) s.condition else null, s.weatherCode)
 
+/** Plain paper/ink card of the orsi design. */
 @Composable
-fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun OrsiCard(modifier: Modifier = Modifier, padding: Int = 14, content: @Composable ColumnScope.() -> Unit) {
+    val p = LocalOrsi.current
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(Color(0x47081430))
-            .background(Brush.verticalGradient(listOf(Glass.fillStrong, Glass.fill)))
-            .border(BorderStroke(1.dp, Glass.stroke), RoundedCornerShape(28.dp))
-            .padding(18.dp),
+            .clip(RoundedCornerShape(22.dp))
+            .background(p.card)
+            .border(BorderStroke(1.dp, p.hairline), RoundedCornerShape(22.dp))
+            .padding(horizontal = padding.dp, vertical = 12.dp),
         content = content,
     )
 }
 
 @Composable
-private fun CardTitle(text: String, trailing: String? = null) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, color = Glass.textDim, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-        if (trailing != null) Text(trailing, color = Glass.textFaint, style = MaterialTheme.typography.labelSmall)
-    }
+private fun CardTitle(text: String) {
+    val p = LocalOrsi.current
+    Text(
+        text, color = p.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -127,45 +140,36 @@ fun HomeScreen(
     onToggleFavorite: () -> Unit,
     onSource: (ForecastSource?) -> Unit,
 ) {
+    val p = LocalOrsi.current
     val snap = state.snapshot
-    val day = isDay(snap)
+    val day = !p.night
     val sky = skyOf(snap)
-    Box(Modifier.fillMaxSize()) {
-        val listState = rememberLazyListState()
-        val celestial by remember {
-            derivedStateOf { if (listState.firstVisibleItemIndex > 1) 0f else if (listState.firstVisibleItemIndex == 1) 0.4f else 1f - kotlin.math.min(listState.firstVisibleItemScrollOffset / 300f, 0.6f) }
-        }
-        SkyBackground(sky, day, Modifier.fillMaxSize(), celestialAlpha = celestial)
+    Box(Modifier.fillMaxSize().background(p.bg)) {
         PullToRefreshBox(isRefreshing = state.loading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxSize().statusBarsPadding(),
-                state = listState,
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                state = rememberLazyListState(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item {
-                    TopBar(state, onOpenStations, onOpenAbout, onToggleFavorite)
-                }
+                item { TopBar(state, onOpenStations, onOpenAbout, onToggleFavorite) }
                 item { Hero(state, sky, day) }
                 if (snap == null) {
                     item {
-                        GlassCard(Modifier.padding(horizontal = 16.dp)) {
-                            Text(
-                                if (state.loading) UiText.LOADING else UiText.NO_DATA,
-                                color = Color.White, style = MaterialTheme.typography.bodyLarge,
-                            )
+                        OrsiCard(Modifier.padding(horizontal = 12.dp)) {
+                            Text(if (state.loading) UiText.LOADING else UiText.NO_DATA, color = p.ink, style = MaterialTheme.typography.bodyLarge)
                             if (!state.loading) {
                                 Spacer(Modifier.height(12.dp))
-                                OutlinedButton(onClick = onRefresh) { Text(UiText.RETRY, color = Color.White) }
+                                OutlinedButton(onClick = onRefresh) { Text(UiText.RETRY, color = p.ink) }
                             }
                         }
                     }
                 } else {
-                    if (snap.hourly.size >= 6) item { HourlyCard(snap.hourly, Modifier.padding(horizontal = 16.dp)) }
-                    item { ForecastCard(snap, state.forecastSource, onSource, Modifier.padding(horizontal = 16.dp)) }
-                    item { Tiles(snap, Modifier.padding(horizontal = 16.dp)) }
+                    if (snap.hourly.count { it.tempC != null } >= 6) item { HourlyCard(snap.hourly, Modifier.padding(horizontal = 12.dp)) }
+                    item { ForecastCard(snap, state.forecastSource, onSource, Modifier.padding(horizontal = 12.dp)) }
+                    item { Tiles(snap, Modifier.padding(horizontal = 12.dp)) }
                 }
                 item { AdSlot(AdPlacement.HOME_BOTTOM) }
-                item { Spacer(Modifier.navigationBarsPadding().height(24.dp)) }
+                item { Spacer(Modifier.navigationBarsPadding().height(20.dp)) }
             }
         }
     }
@@ -173,145 +177,252 @@ fun HomeScreen(
 
 @Composable
 private fun TopBar(state: WeatherUiState, onOpenStations: () -> Unit, onOpenAbout: () -> Unit, onToggleFavorite: () -> Unit) {
+    val p = LocalOrsi.current
     val st = state.station
     val fav = st != null && st.id in state.favorites
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onToggleFavorite) {
-            Icon(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, contentDescription = UiText.FAVORITES, tint = if (fav) Glass.accent else Color.White)
-        }
-        Column(
-            Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(onClick = onOpenStations).padding(vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onOpenStations) { Icon(Icons.Filled.Menu, contentDescription = UiText.STATIONS, tint = p.ink) }
+        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(onClick = onOpenStations).padding(vertical = 4.dp, horizontal = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(st?.nameFa ?: UiText.APP_NAME, color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = UiText.STATIONS, tint = Color.White)
+                Text(st?.nameFa ?: UiText.APP_NAME, color = p.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = p.ink, modifier = Modifier.size(20.dp))
             }
-            Text(
-                listOfNotNull(st?.province, Jalali.formatIsoDate(todayIsoTehran())).joinToString(" · "),
-                color = Glass.textDim, style = MaterialTheme.typography.labelMedium,
-            )
+            Text(Jalali.formatIsoDateWithYear(todayIsoTehran()), color = p.inkDim, style = MaterialTheme.typography.labelSmall)
         }
-        IconButton(onClick = onOpenAbout) { Icon(Icons.Filled.Info, contentDescription = UiText.ABOUT, tint = Color.White) }
+        IconButton(onClick = onToggleFavorite) {
+            Icon(Icons.Filled.Star, contentDescription = UiText.FAVORITES, tint = if (fav) p.panes[0].let { if (p.night) Color(0xFFF6C65B) else it } else p.ink.copy(alpha = 0.28f))
+        }
+        IconButton(onClick = onOpenAbout) { Icon(Icons.Filled.Info, contentDescription = UiText.ABOUT, tint = p.ink) }
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hero: arched sash window (اُرُسی) drawn in a 358×330 design box, scaled to the screen width.
+// ---------------------------------------------------------------------------------------------
+
+private const val WIN_W = 358f
+private const val WIN_H = 330f
+
+/** y of the outer arch (quadratic 10,100 → ctrl 179,-20 → 348,100) at design-x [x]; x is linear in t. */
+private fun archY(x: Float): Float {
+    val t = ((x - 10f) / 338f).coerceIn(0f, 1f)
+    return 100f - 240f * t + 240f * t * t
+}
+
+private fun DrawScope.drawOrsiWindow(p: Orsi, sky: Sky, day: Boolean, glow: Float) {
+    val k = size.width / WIN_W
+    fun o(x: Float, y: Float) = Offset(x * k, y * k)
+    // Faint glass backing inside the arch
+    val outline = Path().apply {
+        moveTo(10f * k, 330f * k); lineTo(10f * k, 100f * k)
+        quadraticTo(179f * k, -20f * k, 348f * k, 100f * k)
+        lineTo(348f * k, 330f * k); close()
+    }
+    drawPath(outline, p.ink.copy(alpha = if (p.night) 0.05f else 0.03f))
+    // Eight pointed lobes along the arch
+    for (i in 0 until 8) {
+        val x0 = 18f + i * 41f
+        val x1 = 57f + i * 41f
+        val xm = (x0 + x1) / 2f
+        val apex = kotlin.math.min(archY(xm) + 7f, 78f)
+        val rise = 104f - apex
+        val lobe = Path().apply {
+            moveTo(x0 * k, 104f * k)
+            cubicTo(x0 * k, (104f - rise * 0.6f) * k, (xm - 6f) * k, (apex + rise * 0.22f) * k, xm * k, apex * k)
+            cubicTo((xm + 6f) * k, (apex + rise * 0.22f) * k, x1 * k, (104f - rise * 0.6f) * k, x1 * k, 104f * k)
+            close()
+        }
+        drawPath(lobe, p.panes[i % 4].copy(alpha = 0.9f))
+    }
+    // 3×4 grid of coloured panes
+    for (r in 0 until 3) for (c in 0 until 4) {
+        drawRoundRect(
+            p.panes[(r + c) % 4].copy(alpha = if (p.night) 0.86f else 0.9f),
+            topLeft = o(18f + c * 82f, 108f + r * 70f), size = Size(76f * k, 64f * k), cornerRadius = CornerRadius(3f * k),
+        )
+    }
+    // Sun or moon behind the glass
+    val overcast = sky == Sky.CLOUDY || sky == Sky.RAIN || sky == Sky.STORM || sky == Sky.SNOW || sky == Sky.FOG
+    val c = o(270f, 150f)
+    if (day) {
+        val a = if (overcast) 0.55f else 1f
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF3C4).copy(alpha = 0.55f * a * glow), Color.Transparent), c, 52f * k), 52f * k, c)
+        drawCircle(Color(0xFFFFF3C4).copy(alpha = a), 26f * k, c)
+    } else {
+        drawCircle(Color(0xFFF4EFE6).copy(alpha = if (overcast) 0.6f else 1f), 22f * k, c)
+        drawCircle(p.panes[0], 20f * k, o(280f, 143f))
+        if (!overcast) listOf(70f to 128f, 120f to 196f, 205f to 132f, 318f to 210f, 52f to 250f).forEach { (x, y) ->
+            drawCircle(Color.White.copy(alpha = 0.75f * glow), 1.6f * k, o(x, y))
+        }
+    }
+    // Weather marks on the glass (static)
+    when (sky) {
+        Sky.RAIN, Sky.STORM -> for (j in 0 until 22) {
+            val x = 26f + (j * 53f) % 316f
+            val y = 112f + (j * 37f) % 190f
+            drawLine(p.ink.copy(alpha = 0.22f), o(x, y), o(x - 4f, y + 14f), 1.6f * k, StrokeCap.Round)
+        }
+        Sky.SNOW -> for (j in 0 until 26) {
+            drawCircle(Color.White.copy(alpha = 0.85f), 2.4f * k, o(24f + (j * 47f) % 320f, 112f + (j * 31f) % 196f))
+        }
+        else -> {}
+    }
+    // Frame and sill
+    drawPath(outline, p.ink, style = Stroke(3f * k))
+    drawRect(p.ink, topLeft = o(10f, 318f), size = Size(338f * k, 12f * k))
 }
 
 @Composable
 private fun Hero(state: WeatherUiState, sky: Sky, day: Boolean) {
+    val p = LocalOrsi.current
     val s = state.snapshot
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        // Clear skies already show the sun or moon in the background; other skies get a glyph.
-        if (sky != Sky.CLEAR) WeatherGlyph(sky, day, Modifier.size(84.dp)) else Spacer(Modifier.height(40.dp))
-        Row(Modifier.padding(top = 4.dp)) {
-            Text(
-                Fmt.tempBare(s?.tempC),
-                color = Color.White,
-                fontFamily = Display,
-                fontSize = 132.sp,
-                lineHeight = 132.sp,
-                textAlign = TextAlign.Center,
-            )
-            if (s?.tempC != null) {
-                Text("°", color = Glass.accent, fontFamily = Display, fontSize = 56.sp, modifier = Modifier.padding(top = 18.dp))
+    val reduceMotion = rememberReduceMotion()
+    val glow: Float = if (reduceMotion) 1f else {
+        val tr = rememberInfiniteTransition(label = "orsi")
+        val v by tr.animateFloat(
+            initialValue = 0.8f, targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(4_000, easing = LinearEasing), RepeatMode.Reverse), label = "glow",
+        )
+        v
+    }
+    Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp).aspectRatio(WIN_W / WIN_H)) {
+        Canvas(Modifier.fillMaxSize()) { drawOrsiWindow(p, sky, day, glow) }
+        Row(
+            Modifier.align(Alignment.BottomCenter).padding(start = 22.dp, end = 22.dp, bottom = 24.dp).fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp)).background(p.bg.copy(alpha = 0.9f)).padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(s?.condition ?: if (state.loading) UiText.LOADING else "–", color = p.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = Vazir, maxLines = 1)
+                if (s != null) {
+                    val todayModel = s.daily.firstOrNull { it.date == todayIsoTehran() }
+                    val line = listOfNotNull(
+                        UiText.MIN + " " + Fmt.temp(s.todayMinC),
+                        UiText.MAX + " " + Fmt.temp(s.todayMaxC),
+                        todayModel?.precipProbability?.let { UiText.PRECIP + " " + Fmt.percent(it) },
+                    ).joinToString(" · ")
+                    Text(line, color = p.ink, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
+                    val sub = when {
+                        state.offline -> UiText.OFFLINE
+                        !s.currentFromIrimo -> UiText.ESTIMATE
+                        s.observedAt != null -> UiText.UPDATED + " " + Digits.toPersian(s.observedAt)
+                        else -> null
+                    }
+                    if (sub != null) Text(sub, color = p.inkFaint, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+                }
             }
-        }
-        Text(s?.condition ?: "", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        if (s != null) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "${UiText.MAX} ${Fmt.temp(s.todayMaxC)}   ${UiText.MIN} ${Fmt.temp(s.todayMinC)}",
-                color = Glass.textDim, style = MaterialTheme.typography.bodyMedium,
-            )
-            val sub = when {
-                state.offline -> UiText.OFFLINE
-                !s.currentFromIrimo -> UiText.ESTIMATE
-                s.observedAt != null -> UiText.UPDATED + ": " + s.observedAt
-                else -> null
-            }
-            if (sub != null) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    sub, color = Glass.textFaint, style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.15f)).padding(horizontal = 12.dp, vertical = 4.dp),
-                )
-            }
+            Text(Fmt.temp(s?.tempC), color = p.ink, fontFamily = Display, fontSize = 72.sp, lineHeight = 76.sp, maxLines = 1)
         }
     }
 }
 
-/** Smooth temperature curve, time flowing right-to-left (RTL), drawn in Canvas. */
+// ---------------------------------------------------------------------------------------------
+// 48-hour meteogram: Catmull-Rom curve, gradient area, labelled points, hourly precipitation bars.
+// ---------------------------------------------------------------------------------------------
+
 @Composable
 private fun HourlyCard(hours: List<HourlyPoint>, modifier: Modifier = Modifier) {
+    val p = LocalOrsi.current
     val pts = hours.take(48)
+    val known = pts.mapNotNull { it.tempC }
+    if (known.size < 2) return
+    val lo = known.min() - 1
+    val hi = known.max() + 1
+    val anyRain = pts.any { (it.precipMm ?: 0.0) >= 0.05 }
+    val maxMm = max(pts.maxOf { it.precipMm ?: 0.0 }, 2.0)
+    val peakIndex = if (anyRain) pts.indices.maxBy { pts[it].precipMm ?: 0.0 } else -1
     val measurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(color = Color.White, fontFamily = Vazir, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-    val hourStyle = TextStyle(color = Glass.textDim, fontFamily = Vazir, fontSize = 11.sp)
-    val tempsKnown = pts.mapNotNull { it.tempC }
-    if (tempsKnown.isEmpty()) return
-    val lo = tempsKnown.min()
-    val hi = tempsKnown.max()
-    val stepDp = 46.dp
-    val edgeDp = 14.dp // keeps the outermost hour/temperature labels from being clipped
-    GlassCard(modifier) {
-        CardTitle(UiText.HOURLY, UiText.SOURCE_MODEL)
+    val tempStyle = TextStyle(color = p.ink, fontFamily = Vazir, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    val hourStyle = TextStyle(color = p.ink.copy(alpha = 0.72f), fontFamily = Vazir, fontSize = 11.sp)
+    val mmStyle = TextStyle(color = p.cool, fontFamily = Vazir, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+    val stepDp = 26.dp
+    val edgeDp = 22.dp
+    val line = if (p.night) p.warm else p.panes[1]
+    OrsiCard(modifier, padding = 0) {
+        Box(Modifier.padding(horizontal = 16.dp)) { CardTitle(UiText.HOURLY) }
         Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            Canvas(Modifier.width(stepDp * pts.size + edgeDp * 2).height(150.dp)) {
+            Canvas(Modifier.width(stepDp * (pts.size - 1) + edgeDp * 2).height(if (anyRain) 200.dp else 168.dp)) {
                 val step = stepDp.toPx()
                 val edge = edgeDp.toPx()
-                val top = 26.dp.toPx()
-                val bottom = size.height - 44.dp.toPx()
+                val hourH = 18.dp.toPx()
+                val rainH = if (anyRain) 32.dp.toPx() else 0f
+                val top = 22.dp.toPx()
+                val bottom = size.height - hourH - rainH - 8.dp.toPx()
                 val span = max(hi - lo, 1.0)
-                fun x(i: Int) = size.width - edge - step / 2 - i * step
+                // Time flows right-to-left: "now" sits at the right edge.
+                fun x(i: Int) = size.width - edge - i * step
                 fun y(t: Double) = (bottom - (t - lo) / span * (bottom - top)).toFloat()
-                val xy = pts.mapIndexedNotNull { i, p -> p.tempC?.let { Offset(x(i), y(it)) } }
-                val line = Path()
-                xy.forEachIndexed { i, p ->
-                    if (i == 0) line.moveTo(p.x, p.y) else {
-                        val prev = xy[i - 1]
-                        val mx = (prev.x + p.x) / 2
-                        line.cubicTo(mx, prev.y, mx, p.y, p.x, p.y)
+                val idx = pts.indices.filter { pts[it].tempC != null }
+                val xs = FloatArray(idx.size) { x(idx[it]) }
+                val ys = FloatArray(idx.size) { y(pts[idx[it]].tempC!!) }
+                val curve = Path().apply {
+                    moveTo(xs[0], ys[0])
+                    Spline.segments(xs, ys).forEach { s -> cubicTo(s[0], s[1], s[2], s[3], s[4], s[5]) }
+                }
+                val area = Path().apply {
+                    addPath(curve)
+                    lineTo(xs.last(), bottom); lineTo(xs.first(), bottom); close()
+                }
+                drawPath(area, Brush.verticalGradient(listOf(p.curveFill.copy(alpha = 0.55f), p.curveFill.copy(alpha = 0f)), startY = top, endY = bottom))
+                drawPath(curve, line, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+                // Precipitation bars (mm) along the bottom, only where it rains.
+                if (anyRain) {
+                    val base = size.height - hourH - 4.dp.toPx()
+                    drawLine(p.hairline, Offset(edge / 2, base), Offset(size.width - edge / 2, base), 1.dp.toPx())
+                    pts.forEachIndexed { i, h ->
+                        val mm = h.precipMm ?: return@forEachIndexed
+                        if (mm < 0.05) return@forEachIndexed
+                        val bh = max((mm / maxMm).toFloat() * (rainH - 12.dp.toPx()), 2.dp.toPx())
+                        drawRoundRect(
+                            p.cool.copy(alpha = 0.85f), topLeft = Offset(x(i) - step * 0.3f, base - bh),
+                            size = Size(step * 0.6f, bh), cornerRadius = CornerRadius(2.dp.toPx()),
+                        )
+                        if (i == peakIndex) {
+                            val tl = measurer.measure(Fmt.decimal1(mm), mmStyle)
+                            drawText(tl, topLeft = Offset(x(i) - tl.size.width / 2f, base - bh - tl.size.height))
+                        }
                     }
                 }
-                val fill = Path().apply {
-                    addPath(line)
-                    lineTo(xy.last().x, bottom + 8.dp.toPx())
-                    lineTo(xy.first().x, bottom + 8.dp.toPx())
-                    close()
-                }
-                drawPath(fill, Brush.verticalGradient(listOf(Glass.accent.copy(alpha = 0.35f), Color.Transparent), startY = top, endY = bottom + 8.dp.toPx()))
-                drawPath(line, Brush.horizontalGradient(listOf(Glass.cool, Glass.accent, Color(0xFFFF9F6B))), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-                pts.forEachIndexed { i, p ->
+                // Labelled points every 3 hours
+                for (i in pts.indices step 3) {
                     val cx = x(i)
-                    val label = if (i == 0) UiText.NOW else Fmt.hour(p.hour)
-                    val hl = measurer.measure(label, hourStyle)
-                    drawText(hl, topLeft = Offset(cx - hl.size.width / 2f, size.height - hl.size.height - 2.dp.toPx()))
-                    val pp = p.precipProbability
-                    if (pp != null && pp >= 20) {
-                        val pl = measurer.measure(Fmt.percent(pp), hourStyle.copy(color = Glass.cool, fontSize = 10.sp))
-                        drawText(pl, topLeft = Offset(cx - pl.size.width / 2f, size.height - hl.size.height - pl.size.height - 2.dp.toPx()))
-                    }
-                    val t = p.tempC ?: return@forEachIndexed
+                    val hl = measurer.measure(if (i == 0) UiText.NOW else Fmt.hour(pts[i].hour), hourStyle)
+                    drawText(hl, topLeft = Offset(cx - hl.size.width / 2f, size.height - hl.size.height))
+                    val t = pts[i].tempC ?: continue
                     val cy = y(t)
-                    if (i % 2 == 0) {
-                        drawCircle(Color.White, 3.dp.toPx(), Offset(cx, cy))
-                        val tl = measurer.measure(Fmt.temp(t), labelStyle)
-                        drawText(tl, topLeft = Offset(cx - tl.size.width / 2f, cy - tl.size.height - 4.dp.toPx()))
-                    }
+                    val r = (if (i == 0) 5f else 3.5f).dp.toPx()
+                    drawCircle(p.card, r, Offset(cx, cy))
+                    drawCircle(line, r, Offset(cx, cy), style = Stroke(2.dp.toPx()))
+                    val tl = measurer.measure(Fmt.temp(t), tempStyle)
+                    drawText(tl, topLeft = Offset(cx - tl.size.width / 2f, cy - tl.size.height - 5.dp.toPx()))
                 }
             }
         }
+        if (anyRain) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(width = 10.dp, height = 8.dp).clip(RoundedCornerShape(2.dp)).background(p.cool))
+                Spacer(Modifier.width(6.dp))
+                Text(UiText.HOURLY_PRECIP, color = p.inkDim, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Daily forecast with the three source tabs inside the card.
+// ---------------------------------------------------------------------------------------------
 
 @Composable
 private fun SourceTabs(selected: ForecastSource?, onSource: (ForecastSource?) -> Unit) {
+    val p = LocalOrsi.current
     val items = listOf<Pair<ForecastSource?, String>>(
         ForecastSource.IRIMO to UiText.SOURCE_IRIMO,
         ForecastSource.MODEL to UiText.SOURCE_MODEL,
         null to UiText.COMPARE,
     )
     Row(
-        Modifier.fillMaxWidth().clip(CircleShape).background(Color.Black.copy(alpha = 0.18f)).padding(4.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.ink.copy(alpha = 0.07f)).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         val scale = LocalDensity.current.fontScale
@@ -320,14 +431,15 @@ private fun SourceTabs(selected: ForecastSource?, onSource: (ForecastSource?) ->
         items.forEach { (src, label) ->
             val on = src == selected
             Box(
-                Modifier.weight(if (src == ForecastSource.IRIMO) 1.35f else 1f).clip(CircleShape)
-                    .background(if (on) Color.White.copy(alpha = 0.9f) else Color.Transparent)
+                Modifier.weight(if (src == ForecastSource.IRIMO) 1.35f else 1f).clip(RoundedCornerShape(12.dp))
+                    .background(if (on) p.panes[0] else Color.Transparent)
                     .clickable { onSource(src) }
                     .padding(vertical = 8.dp, horizontal = 2.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    label, color = if (on) Color(0xFF13234A) else Color.White, style = MaterialTheme.typography.labelLarge,
+                    label, color = if (on) p.onPane else p.ink, style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
                     fontSize = fs, maxLines = 1, softWrap = false, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -337,12 +449,12 @@ private fun SourceTabs(selected: ForecastSource?, onSource: (ForecastSource?) ->
 
 @Composable
 private fun ForecastCard(s: WeatherSnapshot, source: ForecastSource?, onSource: (ForecastSource?) -> Unit, modifier: Modifier) {
+    val p = LocalOrsi.current
     val days = ForecastMerge.merge(s.irimoForecast, s.daily, todayIsoTehran())
     val range = ForecastMerge.range(days)
-    GlassCard(modifier) {
+    OrsiCard(modifier) {
         CardTitle(UiText.FORECAST)
         SourceTabs(source, onSource)
-        Spacer(Modifier.height(12.dp))
         val shown = when (source) {
             ForecastSource.IRIMO -> days.filter { it.irimo != null }
             ForecastSource.MODEL -> days.filter { it.model != null }
@@ -351,17 +463,18 @@ private fun ForecastCard(s: WeatherSnapshot, source: ForecastSource?, onSource: 
         if (shown.isEmpty() || range == null) {
             Text(
                 if (source == ForecastSource.MODEL) UiText.NO_MODEL_FORECAST else UiText.NO_IRIMO_FORECAST,
-                color = Glass.textDim, style = MaterialTheme.typography.bodyMedium,
+                color = p.inkDim, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp),
             )
-            return@GlassCard
+            return@OrsiCard
         }
         if (source == null) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Legend(Color.White, UiText.SOURCE_IRIMO)
-                Spacer(Modifier.width(14.dp))
-                Legend(Glass.model, UiText.SOURCE_MODEL)
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Legend(p.warm, UiText.SOURCE_IRIMO)
+                Spacer(Modifier.width(16.dp))
+                Legend(p.cool, UiText.SOURCE_MODEL)
             }
         }
+        Spacer(Modifier.height(8.dp))
         val today = todayIsoTehran()
         shown.forEach { d -> DayRow(d, source, range, d.date == today) }
     }
@@ -369,54 +482,62 @@ private fun ForecastCard(s: WeatherSnapshot, source: ForecastSource?, onSource: 
 
 @Composable
 private fun Legend(color: Color, label: String) {
-    Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+    val p = LocalOrsi.current
+    Box(Modifier.size(8.dp).clip(CircleShape).background(color))
     Spacer(Modifier.width(6.dp))
-    Text(label, color = Glass.textDim, style = MaterialTheme.typography.labelSmall)
+    Text(label, color = p.inkDim, style = MaterialTheme.typography.labelSmall)
+}
+
+/** Caption for one day row on the selected tab; the amount always comes from the model's daily total. */
+internal fun dayCaption(irimo: IrimoDay?, model: DailyForecast?, source: ForecastSource?): String? {
+    val modelCond = model?.weatherCode?.let(WeatherCodes::persian)
+    return when (source) {
+        ForecastSource.IRIMO -> DayCaption.build(irimo?.condition, null, model?.precipSumMm, model?.snowfallSumCm)
+        ForecastSource.MODEL -> DayCaption.build(modelCond, model?.precipProbability, model?.precipSumMm, model?.snowfallSumCm)
+        null -> DayCaption.build(irimo?.condition ?: modelCond, model?.precipProbability, model?.precipSumMm, model?.snowfallSumCm)
+    }
 }
 
 @Composable
 private fun DayRow(d: MergedDay, source: ForecastSource?, range: Pair<Double, Double>, isToday: Boolean) {
-    val dayName = if (isToday) UiText.TODAY else Jalali.formatIsoDate(d.date).substringBefore(' ')
-    val dateNum = Jalali.formatIsoDate(d.date).substringAfter(' ')
+    val p = LocalOrsi.current
+    val formatted = Jalali.formatIsoDate(d.date)
+    val dayName = if (isToday) UiText.TODAY else formatted.substringBefore(' ')
+    val dateNum = formatted.substringAfter(' ')
     val irimo: IrimoDay? = d.irimo
     val model: DailyForecast? = d.model
     val sky = when (source) {
         ForecastSource.MODEL -> WeatherCodes.skyOfCode(model?.weatherCode) ?: Sky.CLEAR
         else -> WeatherCodes.sky(irimo?.condition, model?.weatherCode)
     }
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.width(78.dp)) {
-                Text(dayName, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(dateNum, color = Glass.textFaint, style = MaterialTheme.typography.labelSmall)
+    Column(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(p.hairline))
+        Row(Modifier.padding(top = 9.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.width(64.dp)) {
+                Text(dayName, color = p.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(dateNum, color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
             }
-            WeatherGlyph(sky, true, Modifier.size(30.dp))
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (source != ForecastSource.MODEL && irimo != null) RangeRow(irimo.minC, irimo.maxC, range, Color.White)
-                if (source != ForecastSource.IRIMO && model != null) RangeRow(model.minC, model.maxC, range, Glass.model)
+            WeatherGlyph(sky, true, Modifier.size(28.dp), cloud = p.ink.copy(alpha = if (p.night) 0.75f else 0.55f), moonCutout = p.card)
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (source != ForecastSource.MODEL && irimo != null) RangeRow(irimo.minC, irimo.maxC, range, p.warm)
+                if (source != ForecastSource.IRIMO && model != null) RangeRow(model.minC, model.maxC, range, p.cool)
             }
         }
-        val caption = when (source) {
-            ForecastSource.IRIMO -> irimo?.condition
-            ForecastSource.MODEL -> listOfNotNull(
-                model?.weatherCode?.let(WeatherCodes::persian),
-                model?.precipProbability?.takeIf { it > 0 }?.let { UiText.CHANCE + " " + Fmt.percent(it) },
-            ).joinToString(" · ").ifEmpty { null }
-            null -> irimo?.condition
-        }
+        val caption = dayCaption(irimo, model, source)
         if (caption != null) {
-            Text(caption, color = Glass.textDim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 78.dp, top = 2.dp))
-        }
+            Text(caption, color = p.inkDim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 72.dp, bottom = 6.dp))
+        } else Spacer(Modifier.height(6.dp))
     }
 }
 
 /** min · [bar on shared scale] · max. Layout mirrors in RTL, so warmer is to the left. */
 @Composable
 private fun RangeRow(lowT: Double?, highT: Double?, range: Pair<Double, Double>, tint: Color) {
+    val p = LocalOrsi.current
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(Fmt.temp(lowT), color = Glass.textDim, style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(38.dp), textAlign = TextAlign.Center)
-        BoxWithConstraints(Modifier.weight(1f).height(8.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f))) {
+        Text(Fmt.temp(lowT), color = p.inkDim, style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(32.dp), textAlign = TextAlign.Center)
+        BoxWithConstraints(Modifier.weight(1f).height(8.dp).clip(CircleShape).background(p.track)) {
             val span = max(range.second - range.first, 1.0)
             val lo = lowT ?: highT
             val hi = highT ?: lowT
@@ -428,89 +549,52 @@ private fun RangeRow(lowT: Double?, highT: Double?, range: Pair<Double, Double>,
                         .width(maxWidth * max(end - start, 0.04f))
                         .height(8.dp)
                         .clip(CircleShape)
-                        .background(Brush.horizontalGradient(listOf(tint.copy(alpha = 0.55f), tint))),
+                        .background(tint),
                 )
             }
         }
-        Text(Fmt.temp(highT), color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.width(38.dp), textAlign = TextAlign.Center)
+        Text(Fmt.temp(highT), color = p.ink, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.width(32.dp), textAlign = TextAlign.Center)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Index tiles
+// ---------------------------------------------------------------------------------------------
 
 @Composable
 private fun Tiles(s: WeatherSnapshot, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile(UiText.FEELS_LIKE, Fmt.temp(s.feelsLikeC), Modifier.weight(1f)) {
-                ArcGauge(((s.feelsLikeC ?: 0.0) + 20) / 65.0, listOf(Glass.cool, Glass.accent, Color(0xFFFF7A59)))
-            }
-            Tile(UiText.HUMIDITY, Fmt.percent(s.humidity), Modifier.weight(1f)) {
-                ArcGauge((s.humidity ?: 0) / 100.0, listOf(Color(0xFF9FE7FF), Glass.cool, Color(0xFF4F8DFF)))
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile(UiText.WIND, Fmt.windKmh(s.windKmh), Modifier.weight(1f), sub = Fmt.windDir(s.windDirDeg)) {
-                Compass(s.windDirDeg)
-            }
-            Tile(UiText.VISIBILITY, Fmt.visibility(s.visibilityM), Modifier.weight(1f)) {
-                ArcGauge((s.visibilityM ?: 0.0) / 10000.0, listOf(Color(0xFFB8C4D6), Color.White))
-            }
-        }
-        if (s.sunrise != null || s.rainMm != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Tile(UiText.SUN, Fmt.clock(s.sunrise) + "  ↑", Modifier.weight(1f), sub = Fmt.clock(s.sunset) + "  ↓") {}
-                Tile(UiText.RAIN, Fmt.mm(s.rainMm), Modifier.weight(1f)) {}
+    val p = LocalOrsi.current
+    val accents = if (p.night) listOf(p.cool, Color(0xFFF6C65B), p.warm, Color(0xFF8DC07A)) else listOf(p.panes[2], p.panes[0], p.panes[3], p.panes[1])
+    val items = buildList {
+        add(Triple(UiText.HUMIDITY, Fmt.percent(s.humidity), null))
+        add(Triple(UiText.WIND, Fmt.windKmh(s.windKmh), Fmt.windDir(s.windDirDeg).ifEmpty { null }))
+        add(Triple(UiText.FEELS_LIKE, Fmt.temp(s.feelsLikeC), null))
+        add(Triple(UiText.VISIBILITY, Fmt.visibility(s.visibilityM), null))
+        if (s.sunrise != null || s.sunset != null) add(Triple(UiText.SUN, Fmt.clock(s.sunrise) + "  ↑", Fmt.clock(s.sunset) + "  ↓"))
+        if (s.rainMm != null) add(Triple(UiText.RAIN, Fmt.mm(s.rainMm), null))
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items.chunked(2).forEachIndexed { row, pair ->
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEachIndexed { j, (title, value, sub) ->
+                    Tile(title, value, sub, accents[(row * 2 + j) % accents.size], Modifier.weight(1f).fillMaxHeight())
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun Tile(title: String, value: String, modifier: Modifier, sub: String? = null, gauge: @Composable () -> Unit) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(Glass.fill)
-            .border(BorderStroke(1.dp, Glass.stroke), RoundedCornerShape(24.dp))
-            .padding(14.dp),
-    ) {
-        Text(title, color = Glass.textDim, style = MaterialTheme.typography.labelMedium)
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(value, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                if (!sub.isNullOrEmpty()) Text(sub, color = Glass.textFaint, style = MaterialTheme.typography.labelSmall)
-            }
-            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { gauge() }
-        }
-    }
-}
-
-@Composable
-private fun ArcGauge(fraction: Double, colors: List<Color>) {
-    val f = fraction.toFloat().coerceIn(0f, 1f)
-    Canvas(Modifier.size(44.dp)) {
-        val sw = 5.dp.toPx()
-        drawArc(Color.White.copy(alpha = 0.15f), 135f, 270f, false, style = Stroke(sw, cap = StrokeCap.Round))
-        drawArc(Brush.sweepGradient(colors), 135f, 270f * max(f, 0.02f), false, style = Stroke(sw, cap = StrokeCap.Round))
-    }
-}
-
-/** Arrow points where the wind blows TO (meteorological direction + 180°). */
-@Composable
-private fun Compass(deg: Int?) {
-    Canvas(Modifier.size(44.dp)) {
-        val r = size.minDimension / 2
-        drawCircle(Color.White.copy(alpha = 0.15f), r, style = Stroke(2.dp.toPx()))
-        if (deg == null) return@Canvas
-        rotate(((deg + 180) % 360).toFloat()) {
-            val p = Path().apply {
-                moveTo(center.x, center.y - r * 0.8f)
-                lineTo(center.x + r * 0.28f, center.y + r * 0.45f)
-                lineTo(center.x, center.y + r * 0.25f)
-                lineTo(center.x - r * 0.28f, center.y + r * 0.45f)
-                close()
-            }
-            drawPath(p, Glass.accent)
+private fun Tile(title: String, value: String, sub: String?, accent: Color, modifier: Modifier) {
+    val p = LocalOrsi.current
+    Row(modifier.clip(RoundedCornerShape(16.dp)).background(p.card).border(BorderStroke(1.dp, p.hairline), RoundedCornerShape(16.dp))) {
+        // Coloured strip on the start (right, in RTL) edge.
+        Box(Modifier.width(4.dp).fillMaxHeight().background(accent))
+        Column(Modifier.weight(1f).padding(12.dp)) {
+            Text(title, color = p.inkDim, style = MaterialTheme.typography.labelSmall)
+            Text(value, color = p.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (!sub.isNullOrEmpty()) Text(sub, color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
         }
     }
 }

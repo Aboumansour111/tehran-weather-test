@@ -16,8 +16,8 @@ object OpenMeteoParser {
         "https://api.open-meteo.com/v1/forecast?latitude=" + String.format(Locale.US, "%.4f", lat) +
             "&longitude=" + String.format(Locale.US, "%.4f", lon) +
             "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day" +
-            "&hourly=temperature_2m,weather_code,precipitation_probability" +
-            "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,sunrise,sunset" +
+            "&hourly=temperature_2m,weather_code,precipitation_probability,precipitation" +
+            "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,sunrise,sunset,precipitation_sum,snowfall_sum" +
             "&forecast_days=7&forecast_hours=48&timezone=Asia%2FTehran"
 
     fun parse(json: String): OpenMeteoData {
@@ -35,6 +35,8 @@ object OpenMeteoParser {
                     minC = daily.num("temperature_2m_min", i),
                     precipProbability = daily.num("precipitation_probability_max", i)?.toInt(),
                     weatherCode = daily.num("weather_code", i)?.toInt(),
+                    precipSumMm = daily.num("precipitation_sum", i),
+                    snowfallSumCm = daily.num("snowfall_sum", i),
                 )
             }
         }
@@ -47,6 +49,7 @@ object OpenMeteoParser {
                     tempC = hourlyObj.num("temperature_2m", i),
                     weatherCode = hourlyObj.num("weather_code", i)?.toInt(),
                     precipProbability = hourlyObj.num("precipitation_probability", i)?.toInt(),
+                    precipMm = hourlyObj.num("precipitation", i),
                 )
             }
         }

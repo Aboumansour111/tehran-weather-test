@@ -173,11 +173,11 @@ private fun DrawScope.cloud(c: Offset, s: Float, color: Color) {
 
 /** Small vector weather glyph drawn in Canvas (no icon assets). */
 @Composable
-fun WeatherGlyph(sky: Sky, day: Boolean, modifier: Modifier = Modifier) {
+fun WeatherGlyph(sky: Sky, day: Boolean, modifier: Modifier = Modifier, cloud: Color = Color.White, moonCutout: Color = Color(0xFF1B2A55)) {
     Canvas(modifier) {
         val w = size.minDimension
         val sun = Color(0xFFFFD27A)
-        val cl = Color.White
+        val cl = cloud
         fun sunAt(c: Offset, r: Float) {
             for (i in 0 until 8) {
                 val a = i * PI.toFloat() / 4f
@@ -187,7 +187,7 @@ fun WeatherGlyph(sky: Sky, day: Boolean, modifier: Modifier = Modifier) {
         }
         fun moonAt(c: Offset, r: Float) {
             drawCircle(Color(0xFFEFF2FF), r, c)
-            drawCircle(Color(0xFF1B2A55), r * 0.85f, Offset(c.x + r * 0.45f, c.y - r * 0.3f))
+            drawCircle(moonCutout, r * 0.85f, Offset(c.x + r * 0.45f, c.y - r * 0.3f))
         }
         fun cloudAt(c: Offset, s: Float, col: Color) {
             drawCircle(col, s * 0.28f, Offset(c.x - s * 0.22f, c.y + s * 0.05f))
@@ -216,7 +216,7 @@ fun WeatherGlyph(sky: Sky, day: Boolean, modifier: Modifier = Modifier) {
                 val baseY = center.y + w * 0.18f
                 when (sky) {
                     Sky.RAIN -> for (i in -1..1) drawLine(Glass.cool, Offset(center.x + i * w * 0.18f, baseY), Offset(center.x + i * w * 0.18f - w * 0.06f, baseY + w * 0.2f), w * 0.06f, StrokeCap.Round)
-                    Sky.SNOW -> for (i in -1..1) drawCircle(Color.White, w * 0.05f, Offset(center.x + i * w * 0.18f, baseY + (i and 1) * w * 0.08f + w * 0.06f))
+                    Sky.SNOW -> for (i in -1..1) drawCircle(Glass.cool, w * 0.05f, Offset(center.x + i * w * 0.18f, baseY + (i and 1) * w * 0.08f + w * 0.06f))
                     else -> {
                         val p = androidx.compose.ui.graphics.Path().apply {
                             moveTo(center.x + w * 0.04f, baseY - w * 0.04f)

@@ -41,4 +41,12 @@ object Jalali {
         val weekday = WEEKDAYS[GregorianCalendar(y, m - 1, d).get(Calendar.DAY_OF_WEEK)].orEmpty()
         return "$weekday ${Digits.toPersian(jd.toString())} ${MONTHS[jm - 1]}"
     }
+
+    /** "2026-12-10" -> "پنجشنبه ۱۹ آذر ۱۴۰۵". */
+    fun formatIsoDateWithYear(iso: String): String {
+        val parts = iso.split("-").mapNotNull { it.toIntOrNull() }
+        if (parts.size != 3) return iso
+        val (jy, _, _) = fromGregorian(parts[0], parts[1], parts[2])
+        return formatIsoDate(iso) + " " + Digits.toPersian(jy.toString())
+    }
 }

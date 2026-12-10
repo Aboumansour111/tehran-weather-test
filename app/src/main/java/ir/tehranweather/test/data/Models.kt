@@ -36,6 +36,10 @@ data class DailyForecast(
     val minC: Double?,
     val precipProbability: Int?,
     val weatherCode: Int?,
+    /** Daily precipitation total in mm (model). Null in caches written before 0.5.0. */
+    val precipSumMm: Double? = null,
+    /** Daily snowfall total in cm (model). */
+    val snowfallSumCm: Double? = null,
 )
 
 @Serializable
@@ -45,6 +49,8 @@ data class HourlyPoint(
     val tempC: Double?,
     val weatherCode: Int? = null,
     val precipProbability: Int? = null,
+    /** Hourly precipitation in mm (model). */
+    val precipMm: Double? = null,
 ) {
     val hour: Int get() = time.substringAfter('T').substringBefore(':').toIntOrNull() ?: 0
 }
