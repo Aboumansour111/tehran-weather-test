@@ -210,8 +210,8 @@ class NationalExtremesTest {
     // --- labels and navigation ---------------------------------------------------------------
 
     @Test fun labelsAndUpdatedTime() {
-        assertEquals("سردترین ایستگاه کشور همین حالا", UiText.COLDEST_NOW)
-        assertEquals("گرم‌ترین ایستگاه کشور همین حالا", UiText.WARMEST_NOW)
+        assertEquals("سردترین ایستگاه کشور در حال حاضر", UiText.COLDEST_NOW)
+        assertEquals("گرم‌ترین ایستگاه کشور در حال حاضر", UiText.WARMEST_NOW)
         assertEquals("دمای تخمینی مدل برای محل ایستگاه", UiText.MODEL_ESTIMATE_NOTE)
         // 2026-12-10 16:15 UTC = 19:45 Tehran
         val t = java.util.GregorianCalendar(java.util.TimeZone.getTimeZone("UTC")).apply {
