@@ -6,3 +6,6 @@
   irimo.ir itself was not reachable from the build environment (it answers only Iranian IPs). Only the page HTML is used;
   no code from that project is copied (its license is non-commercial).
 - `open_meteo_sample.json`: a real response of the app's Open-Meteo URL, captured on 2026-12-10.
+- `irimo_api_weatherapi_40754.json`, `irimo_api_forecast_40754.json`: **real** responses of IRIMO's PWA JSON API
+  (`https://webapp.irimo.ir/metapi/weatherapi.php?code=40754` and `forecast.php?code=40754`, Tehran Mehrabad),
+  captured on 2026-12-10. The API is undocumented (found in webapp.irimo.ir's JS bundle) and answers outside Iran too.

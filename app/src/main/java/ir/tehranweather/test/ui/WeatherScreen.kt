@@ -34,6 +34,7 @@ import ir.tehranweather.test.data.IrimoDay
 import ir.tehranweather.test.data.Jalali
 import ir.tehranweather.test.data.Source
 import ir.tehranweather.test.data.SourceStatus
+import ir.tehranweather.test.data.StatusKey
 import ir.tehranweather.test.data.WeatherCodes
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -63,7 +64,7 @@ fun WeatherScreen(vm: WeatherViewModel) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            CurrentCard(s)
+            CurrentCard(s) // always shown; filled whenever any source (or the cache) has data
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = vm::refresh, enabled = !s.loading) { Text("به‌روزرسانی") }
                 if (s.loading) {
@@ -79,35 +80,66 @@ fun WeatherScreen(vm: WeatherViewModel) {
     }
 }
 
+private fun sourceLabel(src: Source): String = when (src) {
+    Source.IRIMO -> "سازمان هواشناسی (API)"
+    Source.IRIMO_HTML -> "سازمان هواشناسی (صفحه HTML)"
+    Source.OPEN_METEO -> "Open-Meteo"
+}
+
+private fun wind(kmh: Double?): String {
+    if (kmh == null) return "—"
+    val k = fa((kmh * 10).roundToInt() / 10.0)
+    val ms = fa((kmh / 3.6 * 10).roundToInt() / 10.0)
+    return "$k کیلومتر بر ساعت ($ms متر بر ثانیه)"
+}
+
+private fun visibility(m: Double?): String? = m?.let {
+    if (it >= 9999) "۱۰+ کیلومتر" else fa((it / 100).roundToInt() / 10.0) + " کیلومتر"
+}
+
+// NOTE: no early `return` inside the Card/Column lambdas: v0.1.0 used `return@Column` there, and after the
+// first (no-data) composition the card content could fail to show on device. Plain if/else only.
 @Composable
 private fun CurrentCard(s: WeatherUiState) {
+    val snap = s.snapshot
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            val snap = s.snapshot
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             if (snap == null) {
                 Text(if (s.loading) "در حال دریافت…" else "هنوز داده‌ای نیست")
-                return@Column
-            }
-            Text(deg(snap.tempC), fontSize = 64.sp, fontWeight = FontWeight.Bold)
-            Text(
-                "منبع: " + if (snap.source == Source.IRIMO) "سازمان هواشناسی" else "Open-Meteo",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(snap.condition ?: "—", style = MaterialTheme.typography.titleMedium)
-            val feels = if (snap.source == Source.IRIMO && snap.feelsLikeC != null) " (Open-Meteo)" else ""
-            Text("دمای احساسی: ${deg(snap.feelsLikeC)}$feels")
-            Text("رطوبت: ${snap.humidity?.let { "٪" + fa(it) } ?: "—"}")
-            Text("سرعت باد: ${snap.windKmh?.let { fa((it * 10).roundToInt() / 10.0) + " کیلومتر بر ساعت" } ?: "—"}")
-            Spacer(Modifier.height(8.dp))
-            Text("آخرین به‌روزرسانی: ساعت ${clock(snap.fetchedAtMillis)}", style = MaterialTheme.typography.bodySmall)
-            if (s.offline) {
+            } else {
+                snap.stationTitle?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+                Text(deg(snap.tempC), fontSize = 64.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "آفلاین — نمایش آخرین داده‌های ذخیره‌شده",
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
+                    "منبع: " + sourceLabel(snap.source),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
                 )
+                Spacer(Modifier.height(8.dp))
+                Text(snap.condition ?: "—", style = MaterialTheme.typography.titleMedium)
+                if (snap.todayMinC != null || snap.todayMaxC != null) {
+                    Text("کمینه ${deg(snap.todayMinC)} / بیشینه ${deg(snap.todayMaxC)}")
+                }
+                val feels = if (snap.source == Source.IRIMO_HTML && snap.feelsLikeC != null) " (Open-Meteo)" else ""
+                Text("دمای احساسی: ${deg(snap.feelsLikeC)}$feels")
+                Text("رطوبت: ${snap.humidity?.let { "٪" + fa(it) } ?: "—"}")
+                Text("سرعت باد: ${wind(snap.windKmh)}")
+                visibility(snap.visibilityM)?.let { Text("دید افقی: $it") }
+                snap.rainMm?.let { Text("بارش: ${fa(it)} میلی‌متر") }
+                Spacer(Modifier.height(8.dp))
+                snap.observedAt?.let { Text("زمان دیدبانی: $it", style = MaterialTheme.typography.bodySmall) }
+                Text("آخرین به‌روزرسانی: ساعت ${clock(snap.fetchedAtMillis)}", style = MaterialTheme.typography.bodySmall)
+                if (s.offline) {
+                    Text(
+                        "آفلاین — نمایش آخرین داده‌های ذخیره‌شده",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
         }
     }
@@ -118,8 +150,7 @@ private fun StatusCard(s: WeatherUiState) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("وضعیت آزمایش منابع", style = MaterialTheme.typography.titleMedium)
-            StatusLine("سازمان هواشناسی (irimo.ir)", s.irimoStatus, s.loading)
-            StatusLine("Open-Meteo", s.openMeteoStatus, s.loading)
+            StatusKey.entries.forEach { key -> StatusLine(key.title, s.statuses[key], s.loading) }
         }
     }
 }
@@ -141,7 +172,7 @@ private fun StatusLine(name: String, st: SourceStatus?, loading: Boolean) {
 private fun IrimoForecastCard(days: List<IrimoDay>) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("پیش‌بینی ۳ روزه (سازمان هواشناسی)", style = MaterialTheme.typography.titleMedium)
+            Text("پیش‌بینی ${fa(days.size)} روزه (سازمان هواشناسی)", style = MaterialTheme.typography.titleMedium)
             days.forEach { d ->
                 HorizontalDivider(Modifier.padding(vertical = 6.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

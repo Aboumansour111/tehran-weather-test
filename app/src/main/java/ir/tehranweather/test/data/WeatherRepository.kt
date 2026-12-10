@@ -29,54 +29,52 @@ class WeatherRepository(private val cacheFile: File) {
 
     data class RefreshOutcome(
         val snapshot: WeatherSnapshot?,
-        val irimo: SourceStatus,
-        val openMeteo: SourceStatus,
+        val statuses: Map<StatusKey, SourceStatus>,
         val fromCache: Boolean,
     )
 
     suspend fun refresh(): RefreshOutcome = coroutineScope {
-        val irimoJob = async(Dispatchers.IO) { fetchIrimo() }
+        val curJob = async(Dispatchers.IO) { fetchIrimoCurrent() }
+        val fcJob = async(Dispatchers.IO) { fetchIrimoForecast() }
+        val htmlJob = async(Dispatchers.IO) { fetchIrimoHtml() }
         val omJob = async(Dispatchers.IO) { fetchOpenMeteo() }
-        val irimo = irimoJob.await()
+        val cur = curJob.await()
+        val fc = fcJob.await()
+        val html = htmlJob.await()
         val om = omJob.await()
-        val omData = (om as? FetchResult.Ok)?.data
-        val irimoData = (irimo as? FetchResult.Ok)?.data
-        val now = System.currentTimeMillis()
-
-        val snapshot = when {
-            irimoData?.tempC != null -> WeatherSnapshot(
-                source = Source.IRIMO,
-                tempC = irimoData.tempC,
-                feelsLikeC = omData?.apparentC, // irimo does not publish feels-like
-                condition = irimoData.condition ?: omData?.weatherCode?.let(WeatherCodes::persian),
-                humidity = irimoData.humidity ?: omData?.humidity,
-                windKmh = irimoData.windKmh ?: omData?.windKmh,
-                irimoForecast = irimoData.forecast,
-                daily = omData?.daily.orEmpty(),
-                fetchedAtMillis = now,
-            )
-            omData?.tempC != null -> WeatherSnapshot(
-                source = Source.OPEN_METEO,
-                tempC = omData.tempC,
-                feelsLikeC = omData.apparentC,
-                condition = WeatherCodes.persian(omData.weatherCode),
-                humidity = omData.humidity,
-                windKmh = omData.windKmh,
-                irimoForecast = irimoData?.forecast.orEmpty(),
-                daily = omData.daily,
-                fetchedAtMillis = now,
-            )
-            else -> null
-        }
+        val statuses = linkedMapOf(
+            StatusKey.IRIMO_JSON_CURRENT to cur.statusOf,
+            StatusKey.IRIMO_JSON_FORECAST to fc.statusOf,
+            StatusKey.IRIMO_HTML to html.statusOf,
+            StatusKey.OPEN_METEO to om.statusOf,
+        )
+        val snapshot = SnapshotBuilder.build(
+            irimoCurrent = (cur as? FetchResult.Ok)?.data,
+            irimoForecast = (fc as? FetchResult.Ok)?.data.orEmpty(),
+            irimoHtml = (html as? FetchResult.Ok)?.data,
+            openMeteo = (om as? FetchResult.Ok)?.data,
+            nowMillis = System.currentTimeMillis(),
+        )
         if (snapshot != null) {
             saveCache(snapshot)
-            RefreshOutcome(snapshot, irimo.statusOf, om.statusOf, fromCache = false)
+            RefreshOutcome(snapshot, statuses, fromCache = false)
         } else {
-            RefreshOutcome(loadCache(), irimo.statusOf, om.statusOf, fromCache = true)
+            RefreshOutcome(loadCache(), statuses, fromCache = true)
         }
     }
 
-    private fun fetchIrimo(): FetchResult<IrimoData> = timed(IRIMO_URL, irimo = true) { body ->
+    private fun fetchIrimoCurrent(): FetchResult<IrimoCurrent> = timed(IrimoApiParser.CURRENT_URL, irimo = true) { body ->
+        val data = IrimoApiParser.parseCurrent(body)
+        if (data.tempC == null && data.condition == null) null to "پاسخ داد ولی دمای فعلی ندارد" else data to null
+    }
+
+    private fun fetchIrimoForecast(): FetchResult<List<IrimoDay>> =
+        timed(IrimoApiParser.FORECAST_URL, irimo = true) { body ->
+            val days = IrimoApiParser.parseForecast(body)
+            if (days.isEmpty()) null to "پاسخ داد ولی پیش‌بینی ندارد" else days to null
+        }
+
+    private fun fetchIrimoHtml(): FetchResult<IrimoData> = timed(IRIMO_URL, irimo = true) { body ->
         val data = IrimoParser.parse(body)
         if (data.tempC == null) null to "صفحه پاسخ داد ولی دمای فعلی ندارد (-- یا خالی)" else data to null
     }

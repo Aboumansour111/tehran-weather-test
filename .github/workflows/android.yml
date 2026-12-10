@@ -16,7 +16,19 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Probe irimo.ir from the runner (informational, never fails)
+      - name: Probe IRIMO PWA JSON API (metapi) from the runner (informational, never fails)
+        continue-on-error: true
+        run: |
+          set +e
+          for ep in weatherapi forecast; do
+            curl -sS -m 25 -o "metapi_$ep.json" -w "metapi $ep http_code=%{http_code} time=%{time_total}s\n" \
+              -H "Accept-Language: fa-IR,fa;q=0.9,en;q=0.8" \
+              "https://webapp.irimo.ir/metapi/$ep.php?code=40754"
+            echo "curl exit=$?"
+            if [ -s "metapi_$ep.json" ]; then echo "bytes=$(wc -c < metapi_$ep.json)"; head -c 400 "metapi_$ep.json"; echo; fi
+          done
+          exit 0
+      - name: Probe irimo.ir HTML page from the runner (informational, never fails)
         continue-on-error: true
         run: |
           set +e

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ir.tehranweather.test.data.SourceStatus
+import ir.tehranweather.test.data.StatusKey
 import ir.tehranweather.test.data.WeatherRepository
 import ir.tehranweather.test.data.WeatherSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,8 +18,18 @@ data class WeatherUiState(
     val loading: Boolean = false,
     val snapshot: WeatherSnapshot? = null,
     val offline: Boolean = false,
-    val irimoStatus: SourceStatus? = null,
-    val openMeteoStatus: SourceStatus? = null,
+    val statuses: Map<StatusKey, SourceStatus> = emptyMap(),
+) {
+    /** The current-weather card shows whenever there is any data (fresh from any source, or cached). */
+    val showCurrentCard: Boolean get() = snapshot != null
+}
+
+/** Pure state reduction after a refresh; unit-tested. */
+fun WeatherUiState.afterRefresh(r: WeatherRepository.RefreshOutcome): WeatherUiState = copy(
+    loading = false,
+    snapshot = r.snapshot ?: snapshot,
+    offline = r.fromCache,
+    statuses = r.statuses,
 )
 
 class WeatherViewModel(app: Application) : AndroidViewModel(app) {
@@ -39,15 +50,7 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(loading = true) }
         viewModelScope.launch {
             val r = repo.refresh()
-            _state.update {
-                it.copy(
-                    loading = false,
-                    snapshot = r.snapshot ?: it.snapshot,
-                    offline = r.fromCache,
-                    irimoStatus = r.irimo,
-                    openMeteoStatus = r.openMeteo,
-                )
-            }
+            _state.update { it.afterRefresh(r) }
         }
     }
 }
