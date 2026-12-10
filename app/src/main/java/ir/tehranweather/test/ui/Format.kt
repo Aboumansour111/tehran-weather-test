@@ -42,7 +42,7 @@ object UiText {
     const val HOURLY_PRECIP = "بارش ساعتی · میلی‌متر"
     const val HOURLY_PROB = "احتمال بارش ٪"
     const val NO_RAIN_48H = "بارشی در ۴۸ ساعت آینده پیش‌بینی نشده"
-    const val INSTALL_LABEL = "اُرُسی: هواشناسی ایستگاه‌های کشور"
+    const val INSTALL_LABEL = "اُرُسی: هواشناسی شهرهای کشور"
     const val SNOW = "برف"
     const val MM = "میلی‌متر"
     const val CM = "سانتی‌متر"
