@@ -44,7 +44,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 val state by vm.state.collectAsStateWithLifecycle()
-                val night = !isDay(state.snapshot)
+                // Debug builds only: `--es orsi_theme day|night` forces a palette (used for CI screenshots).
+                val forced = if (BuildConfig.DEBUG) intent?.getStringExtra("orsi_theme") else null
+                val night = when (forced) { "day" -> false; "night" -> true; else -> !isDay(state.snapshot) }
                 val reduceMotion = rememberReduceMotion()
                 LaunchedEffect(night) {
                     // Day paper needs dark status-bar icons; night ink needs light ones.

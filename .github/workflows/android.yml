@@ -4,6 +4,14 @@ on:
   push:
     branches: [ main, v0.5.0-design ]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to attach the debug APK to (optional)
+        required: false
+        default: ''
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -35,13 +43,35 @@ jobs:
             "https://api.open-meteo.com/v1/forecast?latitude=35.6892&longitude=51.3890&current=temperature_2m&timezone=Asia%2FTehran" || true
       - name: Unit tests, lint, debug build
         run: ./gradlew --no-daemon test lint assembleDebug
+      - name: Test summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          t = f = e = s = 0
+          for x in glob.glob('app/build/test-results/**/*.xml', recursive=True):
+              r = ET.parse(x).getroot()
+              t += int(r.get('tests', 0)); f += int(r.get('failures', 0)); e += int(r.get('errors', 0)); s += int(r.get('skipped', 0))
+          print(f"UNIT TESTS: total={t} failures={f} errors={e} skipped={s}")
+          PY
+      - name: Attach APK to release
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk "iran-weather-${{ inputs.release_tag }}-debug.apk"
+          ls -l "iran-weather-${{ inputs.release_tag }}-debug.apk"
+          gh release upload "${{ inputs.release_tag }}" "iran-weather-${{ inputs.release_tag }}-debug.apk" -R "${{ github.repository }}" --clobber
+      # Artifact storage can hit the account quota; the APK is also attached to the release above.
       - name: Upload debug APK
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: app-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Upload reports
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: reports

@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Captures home (day/night), the three forecast tabs and the station list on a real emulator.
+set -u
+mkdir -p shots
+PKG=ir.tehranweather.test
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell settings put system font_scale 1.0
+
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1; }
+# center of the first node whose text or content-desc equals $1
+find() {
+  dump
+  python3 - "$1" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+want = sys.argv[1]
+try: root = ET.parse('ui.xml').getroot()
+except Exception: sys.exit(0)
+nodes = list(root.iter('node'))
+hit = [n for n in nodes if want in (n.get('text'), n.get('content-desc'))] or \
+      [n for n in nodes if (n.get('text') or '').startswith(want + ' ')]
+if hit:
+    a, b, c, d = map(int, re.findall(r'\d+', hit[0].get('bounds')))
+    print((a + c) // 2, (b + d) // 2)
+PY
+}
+tap() { local xy; xy=$(find "$1"); if [ -n "$xy" ]; then adb shell input tap $xy; sleep 2; return 0; fi; return 1; }
+shot() { adb exec-out screencap -p > "shots/$1.png"; echo "shot $1"; }
+scroll_to() { for i in 1 2 3 4 5 6; do xy=$(find "$1"); [ -n "$xy" ] && return 0; adb shell input swipe 540 1700 540 900 400; sleep 1; done; return 1; }
+
+for theme in day night; do
+  adb shell am force-stop $PKG
+  adb shell am start -n $PKG/.MainActivity --es orsi_theme $theme
+  sleep 25
+  shot "${theme}_home_top"
+  adb shell input swipe 540 1700 540 700 500; sleep 2
+  shot "${theme}_home_hourly"
+  scroll_to "مقایسه"
+  xy=$(find "مقایسه"); if [ -n "$xy" ]; then set -- $xy; y=$2; adb shell input swipe 540 $((y > 600 ? y : 600)) 540 300 500; sleep 2; fi
+  tap "هواشناسی ایران"; shot "${theme}_tab_irimo"
+  tap "مدل خارجی"; shot "${theme}_tab_model"
+  tap "مقایسه"; shot "${theme}_tab_compare"
+  adb shell input swipe 540 1700 540 600 500; sleep 2
+  shot "${theme}_home_tiles"
+  adb shell input swipe 540 500 540 2000 300; adb shell input swipe 540 500 540 2000 300; adb shell input swipe 540 500 540 2000 300; sleep 1
+  tap "ایستگاه‌ها" && sleep 3 && shot "${theme}_stations"
+  tap "تهران" && sleep 2 && shot "${theme}_stations_open"
+done
+ls -l shots
