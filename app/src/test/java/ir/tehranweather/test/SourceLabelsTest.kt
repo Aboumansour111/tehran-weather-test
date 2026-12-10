@@ -53,7 +53,7 @@ class SourceLabelsTest {
     @Test fun persianNumbersAndSky() {
         assertEquals("۷°", Fmt.temp(7.2))
         assertEquals("\u200E−۳°", Fmt.temp(-2.6))
-        assertEquals("٪۴۵", Fmt.percent(45))
+        assertEquals("۴۵٪", Fmt.percent(45))
         assertEquals("بیش از ۱۰ کیلومتر", Fmt.visibility(9999.0))
         assertEquals("۴ کیلومتر", Fmt.visibility(4000.0))
         assertEquals(Sky.SNOW, WeatherCodes.sky("ابری همراه با بارش برف", 0))

@@ -41,8 +41,24 @@ jobs:
         run: |
           curl -sS -m 25 -o /dev/null -w "open-meteo http_code=%{http_code} time=%{time_total}s\n" \
             "https://api.open-meteo.com/v1/forecast?latitude=35.6892&longitude=51.3890&current=temperature_2m&timezone=Asia%2FTehran" || true
+      - name: Restore the fixed signing key
+        env:
+          KS_B64: ${{ secrets.OROSI_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/orosi.p12"
+            echo "OROSI_KEYSTORE=$RUNNER_TEMP/orosi.p12" >> "$GITHUB_ENV"
+            echo "signing key restored"
+          else
+            echo "::warning::OROSI_KEYSTORE_B64 missing; APK will use a throwaway debug key"
+          fi
       - name: Unit tests, lint, debug build
+        env:
+          OROSI_KEYSTORE_PASSWORD: ${{ secrets.OROSI_KEYSTORE_PASSWORD }}
         run: ./gradlew --no-daemon test lint assembleDebug
+      - name: Show APK signer
+        continue-on-error: true
+        run: $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/apksigner verify --print-certs app/build/outputs/apk/debug/app-debug.apk | head -3
       - name: Test summary
         if: always()
         run: |

@@ -373,7 +373,7 @@ private fun Hero(state: WeatherUiState, sky: Sky, day: Boolean) {
                     val line = listOfNotNull(
                         UiText.MIN + " " + Fmt.temp(s.todayMinC),
                         UiText.MAX + " " + Fmt.temp(s.todayMaxC),
-                        todayModel?.precipProbability?.let { UiText.PRECIP + " " + Fmt.percent(it) },
+                        todayModel?.precipProbability?.let { UiText.CHANCE + " " + Fmt.percent(it) },
                     ).joinToString(" · ")
                     Text(line, color = p.ink, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
                     val sub = when {

@@ -13,11 +13,28 @@ android {
         applicationId = "ir.orosi.weather" // namespace (Kotlin package) intentionally unchanged
         minSdk = 24
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.8.1"
+        versionCode = 14
+        versionName = "0.8.2"
+    }
+
+    // One fixed signing key from CI secrets, so every new APK installs over the previous one.
+    val orosiKeystore = System.getenv("OROSI_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (orosiKeystore != null) {
+            create("orosi") {
+                storeFile = orosiKeystore
+                storeType = "pkcs12"
+                storePassword = System.getenv("OROSI_KEYSTORE_PASSWORD")
+                keyAlias = "orosi"
+                keyPassword = System.getenv("OROSI_KEYSTORE_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            if (orosiKeystore != null) signingConfig = signingConfigs.getByName("orosi")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

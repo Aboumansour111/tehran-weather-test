@@ -177,7 +177,7 @@ object Fmt {
 
     fun tempBare(v: Double?): String = if (v == null) "–" else int(v.roundToInt())
 
-    fun percent(v: Int?): String = if (v == null) "–" else "٪" + Digits.toPersian(v.toString())
+    fun percent(v: Int?): String = if (v == null) "–" else Digits.toPersian(v.toString()) + "٪"
 
     fun windKmh(v: Double?): String = if (v == null) "–" else Digits.toPersian(v.roundToInt().toString()) + " کیلومتر بر ساعت"
 
