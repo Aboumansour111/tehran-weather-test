@@ -87,7 +87,7 @@ class PrecipitationTest {
     }
 
     @Test fun dayCaptionJoinsConditionChanceAndAmount() {
-        assertEquals("بارانی · ٪۷۰ · ۴ میلی‌متر", DayCaption.build("بارانی", 70, 4.0))
+        assertEquals("بارانی · ۷۰٪ · ۴ میلی‌متر", DayCaption.build("بارانی", 70, 4.0))
         assertEquals("آفتابی", DayCaption.build("آفتابی", 0, 0.0))
         assertEquals("ابری · ۰٫۳ میلی‌متر", DayCaption.build("ابری", null, 0.3))
         assertNull(DayCaption.build(null, null, null))
@@ -99,8 +99,8 @@ class PrecipitationTest {
         val model = DailyForecast("2026-12-14", 9.0, 3.0, 70, 61, precipSumMm = 4.2)
         // IRIMO tab: IRIMO's own wording plus the amount, never the model's chance or name.
         assertEquals("ابری همراه با بارش باران · ۴٫۲ میلی‌متر", dayCaption(irimo, model, ForecastSource.IRIMO))
-        assertEquals("باران خفیف · ٪۷۰ · ۴٫۲ میلی‌متر", dayCaption(irimo, model, ForecastSource.MODEL))
-        assertEquals("ابری همراه با بارش باران · ٪۷۰ · ۴٫۲ میلی‌متر", dayCaption(irimo, model, null))
+        assertEquals("باران خفیف · ۷۰٪ · ۴٫۲ میلی‌متر", dayCaption(irimo, model, ForecastSource.MODEL))
+        assertEquals("ابری همراه با بارش باران · ۷۰٪ · ۴٫۲ میلی‌متر", dayCaption(irimo, model, null))
         assertEquals("ابری همراه با بارش باران", dayCaption(irimo, null, ForecastSource.IRIMO))
         listOf(ForecastSource.IRIMO, ForecastSource.MODEL, null).forEach { src ->
             val c = dayCaption(irimo, model, src)!!
