@@ -21,7 +21,10 @@ object IrimoApiParser {
     const val FORECAST_URL = "https://webapp.irimo.ir/metapi/forecast.php?code=$STATION_CODE"
 
     private val TEXT_KEYS = listOf("weather_24_fa", "weather_48_fa", "weather_72_day_fa", "weather_96_fa", "weather_120_fa")
-    private val UPDATE_TIME = Regex("(\\d{4})-(\\d{1,2})-(\\d{1,2})\\s+(\\d{1,2}):(\\d{2})\\s*(AM|PM)?", RegexOption.IGNORE_CASE)
+    private val UPDATE_TIME = Regex(
+        "(\\d{4})-(\\d{1,2})-(\\d{1,2})[T\\s]+(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*(AM|PM)?",
+        RegexOption.IGNORE_CASE,
+    )
 
     fun parseCurrent(json: String): IrimoCurrent {
         val o = Json.parseToJsonElement(json).jsonObject
@@ -63,7 +66,7 @@ object IrimoApiParser {
         return days
     }
 
-    /** "Thu 2026-12-10 8:30 AM (UTC+03:30)" -> "پنجشنبه ۱۹ آذر، ساعت ۰۸:۳۰". Unknown formats are returned trimmed. */
+    /** ISO "yyyy-MM-ddTHH:mm:ss+03:30" (what the API returns) or "Thu yyyy-MM-dd h:mm AM" -> "پنجشنبه ۱۹ آذر، ساعت ۰۸:۳۰". Unknown formats are returned trimmed. */
     fun formatUpdateTime(raw: String): String {
         val m = UPDATE_TIME.find(raw) ?: return raw.trim()
         val (y, mo, d, h, mi, ampm) = m.destructured

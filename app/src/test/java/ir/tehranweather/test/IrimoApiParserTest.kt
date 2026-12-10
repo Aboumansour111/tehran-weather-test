@@ -48,6 +48,11 @@ class IrimoApiParserTest {
         }
     }
 
+    @Test fun updateTimeAlsoAcceptsAmPmForm() {
+        assertEquals("پنجشنبه ۱۹ آذر، ساعت ۱۳:۲۵", IrimoApiParser.formatUpdateTime("Thu 2026-12-10 1:25 PM"))
+        assertEquals("نامشخص", IrimoApiParser.formatUpdateTime(" نامشخص "))
+    }
+
     @Test fun nullDashAndMissingAreNoData() {
         val c = IrimoApiParser.parseCurrent(
             """{"temprature_c":"--","sensation_temperature":null,"humidity":"","weather_desc_farsi":"--"}""",
