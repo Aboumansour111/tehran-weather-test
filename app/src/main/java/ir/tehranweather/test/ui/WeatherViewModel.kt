@@ -3,7 +3,9 @@ package ir.tehranweather.test.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import ir.tehranweather.test.data.ExtremesResult
 import ir.tehranweather.test.data.ForecastSource
+import ir.tehranweather.test.data.NationalExtremes
 import ir.tehranweather.test.data.Prefs
 import ir.tehranweather.test.data.PublicReading
 import ir.tehranweather.test.data.Station
@@ -19,7 +21,19 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** PICK = first-launch onboarding station picker (no saved station yet). */
-enum class Screen { HOME, STATIONS, ABOUT, PICK }
+enum class Screen { HOME, STATIONS, ABOUT, PICK, COLDEST, WARMEST }
+
+/** Shared state of the coldest/warmest screens (one sweep serves both). */
+data class ExtremesUi(
+    val result: ExtremesResult? = null,
+    val loading: Boolean = false,
+    val progressDone: Int = 0,
+    val progressTotal: Int = 0,
+    /** The last attempt failed (nothing new arrived). */
+    val error: Boolean = false,
+    /** [result] is an older saved sweep shown because the network failed. */
+    val offline: Boolean = false,
+)
 
 /** null forecastSource = side-by-side comparison. */
 data class WeatherUiState(
@@ -32,6 +46,7 @@ data class WeatherUiState(
     val publicReadings: Map<String, PublicReading> = emptyMap(),
     val forecastSource: ForecastSource? = ForecastSource.IRIMO,
     val screen: Screen = Screen.HOME,
+    val extremes: ExtremesUi = ExtremesUi(),
 )
 
 /** Pure state reduction after a refresh; unit-tested. A refresh for another station is ignored. */
@@ -53,6 +68,7 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<WeatherUiState> = _state.asStateFlow()
     private var refreshJob: Job? = null
     private var publicLoadedAt = 0L
+    private var extremesJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -111,6 +127,37 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
     fun open(screen: Screen) {
         _state.update { it.copy(screen = screen) }
         if (screen == Screen.STATIONS) loadPublicReadingsIfOld()
+    }
+
+    /** Opens the coldest or warmest screen; the network is touched only here and on manual refresh. */
+    fun openExtremes(screen: Screen) {
+        open(screen)
+        loadExtremes(force = false)
+    }
+
+    /** Uses the shared 30-minute cache unless [force]; offline keeps showing the last sweep. */
+    fun loadExtremes(force: Boolean) {
+        if (extremesJob?.isActive == true) return
+        extremesJob = viewModelScope.launch {
+            val cached = _state.value.extremes.result ?: repo.loadExtremesCache()
+            if (cached != null && _state.value.extremes.result == null) {
+                _state.update { it.copy(extremes = it.extremes.copy(result = cached)) }
+            }
+            if (!force && cached != null && NationalExtremes.isFresh(cached.fetchedAtMillis, System.currentTimeMillis())) {
+                _state.update { it.copy(extremes = it.extremes.copy(error = false, offline = false)) }
+                return@launch
+            }
+            val stations = _state.value.stations.ifEmpty { repo.stations() }
+            val total = NationalExtremes.withCoords(stations).size
+            _state.update { it.copy(extremes = it.extremes.copy(loading = true, error = false, progressDone = 0, progressTotal = total)) }
+            val r = repo.fetchExtremes(stations) { done, all ->
+                _state.update { it.copy(extremes = it.extremes.copy(progressDone = done, progressTotal = all)) }
+            }
+            _state.update { s ->
+                if (r != null) s.copy(extremes = s.extremes.copy(result = r, loading = false, error = false, offline = false))
+                else s.copy(extremes = s.extremes.copy(loading = false, error = true, offline = s.extremes.result != null))
+            }
+        }
     }
 
     private fun loadPublicReadingsIfOld() {

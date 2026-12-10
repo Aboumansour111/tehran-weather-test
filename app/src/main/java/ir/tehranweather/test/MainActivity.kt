@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.tehranweather.test.ads.AdsConfig
+import ir.tehranweather.test.data.ExtremeKind
+import ir.tehranweather.test.ui.ExtremesScreen
 import ir.tehranweather.test.ui.AboutScreen
 import ir.tehranweather.test.ui.HomeScreen
 import ir.tehranweather.test.ui.Orsi
@@ -72,6 +74,8 @@ class MainActivity : ComponentActivity() {
                                 onOpenAbout = { vm.open(Screen.ABOUT) },
                                 onToggleFavorite = { state.station?.let { vm.toggleFavorite(it.id) } },
                                 onSource = vm::setForecastSource,
+                                onOpenColdest = { vm.openExtremes(Screen.COLDEST) },
+                                onOpenWarmest = { vm.openExtremes(Screen.WARMEST) },
                             )
                             Screen.STATIONS -> StationsScreen(
                                 state = state,
@@ -87,6 +91,13 @@ class MainActivity : ComponentActivity() {
                                 title = UiText.PICK_STATION,
                             )
                             Screen.ABOUT -> AboutScreen(onBack = { vm.open(Screen.HOME) })
+                            Screen.COLDEST, Screen.WARMEST -> ExtremesScreen(
+                                kind = if (screen == Screen.COLDEST) ExtremeKind.COLDEST else ExtremeKind.WARMEST,
+                                state = state,
+                                onBack = { vm.open(Screen.HOME) },
+                                onReload = { vm.loadExtremes(force = true) },
+                                onSelect = vm::selectStation,
+                            )
                         }
                     }
                 }

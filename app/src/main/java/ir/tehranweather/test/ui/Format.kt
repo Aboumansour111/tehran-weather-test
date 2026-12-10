@@ -46,12 +46,31 @@ object UiText {
     const val SNOW = "برف"
     const val MM = "میلی‌متر"
     const val CM = "سانتی‌متر"
+    const val MENU = "منو"
+    const val COLDEST_NOW = "سردترین ایستگاه کشور همین حالا"
+    const val WARMEST_NOW = "گرم‌ترین ایستگاه کشور همین حالا"
+    const val UPDATED_AT = "به‌روزشده: ساعت"
+    const val MODEL_ESTIMATE_NOTE = "دمای تخمینی مدل برای محل ایستگاه"
+    const val RELOAD = "بازنشانی"
+    const val EXTREMES_LOADING = "در حال بررسی دمای ایستگاه‌های کشور…"
+    const val EXTREMES_ERROR = "دریافت دمای ایستگاه‌ها ممکن نشد. اتصال اینترنت را بررسی کنید."
+    const val EXTREMES_REFRESH_FAILED = "به‌روزرسانی ممکن نشد؛ آخرین نتیجهٔ ذخیره‌شده نمایش داده می‌شود."
+    const val STATION_WORD = "ایستگاه"
 
     val all: List<String> get() = listOf(
         APP_NAME, APP_TITLE, PICK_STATION, SOURCE_IRIMO, SOURCE_MODEL, COMPARE, HOURLY, FORECAST, FEELS_LIKE, HUMIDITY, WIND, VISIBILITY, SUN,
         RAIN, MAX, MIN, UPDATED, ESTIMATE, OFFLINE, LOADING, NO_DATA, RETRY, NO_IRIMO_FORECAST, NO_MODEL_FORECAST,
         STATIONS, SEARCH_HINT, FAVORITES, NOT_FOUND, ABOUT, TODAY, NOW, CHANCE, PRECIP, HOURLY_PRECIP, HOURLY_PROB, NO_RAIN_48H, INSTALL_LABEL, SNOW, MM, CM,
+        MENU, COLDEST_NOW, WARMEST_NOW, UPDATED_AT, MODEL_ESTIMATE_NOTE, RELOAD, EXTREMES_LOADING, EXTREMES_ERROR,
+        EXTREMES_REFRESH_FAILED, STATION_WORD,
     )
+
+    /** "۲۰۰ از ۵۸۰ ایستگاه" (progress). */
+    fun progress(done: Int, total: Int): String = Fmt.int(done) + " از " + Fmt.int(total) + " " + STATION_WORD
+
+    /** "۴۸۰ ایستگاه از ۵۸۰ ایستگاه بررسی شد" (some batches failed). */
+    fun checked(checked: Int, total: Int): String =
+        Fmt.int(checked) + " " + STATION_WORD + " از " + Fmt.int(total) + " " + STATION_WORD + " بررسی شد"
 }
 
 object Fmt {

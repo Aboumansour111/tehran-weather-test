@@ -13,8 +13,8 @@ android {
         applicationId = "ir.orosi.weather" // namespace (Kotlin package) intentionally unchanged
         minSdk = 24
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.5.3"
+        versionCode = 10
+        versionName = "0.6.0"
     }
 
     buildTypes {

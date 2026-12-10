@@ -35,6 +35,8 @@ class WeatherRepository(private val context: Context) {
     private val cacheDir = File(context.filesDir, "weather").apply { mkdirs() }
     private val stationsFile = File(cacheDir, "stations.json")
 
+    private val extremesFile = File(cacheDir, "extremes.json")
+
     private fun cacheFile(stationId: String) = File(cacheDir, "snap_$stationId.json")
 
     /** Bundled list (works offline on first launch), replaced by a fresh copy from IRIMO at most weekly. */
@@ -97,6 +99,22 @@ class WeatherRepository(private val context: Context) {
             val f = cacheFile(stationId)
             if (f.exists()) json.decodeFromString(WeatherSnapshot.serializer(), f.readText()) else null
         }.getOrNull()
+    }
+
+    /** National sweep for the coldest/warmest screens; cached on disk when at least one batch arrived. */
+    suspend fun fetchExtremes(stations: List<Station>, onProgress: (Int, Int) -> Unit): ExtremesResult? {
+        val r = NationalExtremes.fetchAll(
+            stations = stations,
+            nowMillis = System.currentTimeMillis(),
+            fetch = { url -> withContext(Dispatchers.IO) { get(url, irimo = false) } },
+            onProgress = onProgress,
+        )
+        if (r != null) withContext(Dispatchers.IO) { writeAtomic(extremesFile, NationalExtremes.encode(r)) }
+        return r
+    }
+
+    suspend fun loadExtremesCache(): ExtremesResult? = withContext(Dispatchers.IO) {
+        runCatching { if (extremesFile.exists()) NationalExtremes.decode(extremesFile.readText()) else null }.getOrNull()
     }
 
     private fun get(url: String, irimo: Boolean): String? = try {

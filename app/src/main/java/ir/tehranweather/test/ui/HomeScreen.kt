@@ -40,7 +40,13 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +55,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,6 +93,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.max
+import kotlinx.coroutines.launch
 
 fun todayIsoTehran(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US)
     .apply { timeZone = TimeZone.getTimeZone("Asia/Tehran") }.format(Date())
@@ -139,11 +147,73 @@ fun HomeScreen(
     onOpenAbout: () -> Unit,
     onToggleFavorite: () -> Unit,
     onSource: (ForecastSource?) -> Unit,
+    onOpenColdest: () -> Unit = {},
+    onOpenWarmest: () -> Unit = {},
 ) {
     val p = LocalOrsi.current
     val snap = state.snapshot
     val day = !p.night
     val sky = skyOf(snap)
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val reduceMotion = rememberReduceMotion()
+    fun closeThen(action: () -> Unit) {
+        scope.launch { if (reduceMotion) drawer.snapTo(DrawerValue.Closed) else drawer.close() }
+        action()
+    }
+    val openDrawer: () -> Unit = {
+        scope.launch { if (reduceMotion) drawer.snapTo(DrawerValue.Open) else drawer.open() }
+    }
+    ModalNavigationDrawer(
+        drawerState = drawer,
+        gesturesEnabled = drawer.isOpen,
+        drawerContent = {
+            ModalDrawerSheet(drawerContainerColor = p.bg, drawerContentColor = p.ink) {
+                Column(Modifier.statusBarsPadding().padding(horizontal = 12.dp, vertical = 12.dp)) {
+                    Text(
+                        UiText.APP_NAME, color = p.ink, fontFamily = Display, style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                    DrawerEntry(UiText.STATIONS, p.panes[2]) { closeThen(onOpenStations) }
+                    DrawerEntry(UiText.COLDEST_NOW, p.cool) { closeThen(onOpenColdest) }
+                    DrawerEntry(UiText.WARMEST_NOW, p.warm) { closeThen(onOpenWarmest) }
+                    DrawerEntry(UiText.ABOUT, p.panes[3]) { closeThen(onOpenAbout) }
+                }
+            }
+        },
+    ) {
+        HomeBody(state, snap, sky, day, onRefresh, openDrawer, onOpenStations, onOpenAbout, onToggleFavorite, onSource)
+    }
+}
+
+@Composable
+private fun DrawerEntry(label: String, accent: Color, onClick: () -> Unit) {
+    val p = LocalOrsi.current
+    NavigationDrawerItem(
+        label = { Text(label, color = p.ink, style = MaterialTheme.typography.titleSmall) },
+        icon = { Box(Modifier.size(width = 4.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(accent)) },
+        selected = false,
+        onClick = onClick,
+        colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent),
+        modifier = Modifier.padding(vertical = 2.dp),
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeBody(
+    state: WeatherUiState,
+    snap: WeatherSnapshot?,
+    sky: Sky,
+    day: Boolean,
+    onRefresh: () -> Unit,
+    onOpenMenu: () -> Unit,
+    onOpenStations: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onSource: (ForecastSource?) -> Unit,
+) {
+    val p = LocalOrsi.current
     Box(Modifier.fillMaxSize().background(p.bg)) {
         PullToRefreshBox(isRefreshing = state.loading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
             LazyColumn(
@@ -151,7 +221,7 @@ fun HomeScreen(
                 state = rememberLazyListState(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item { TopBar(state, onOpenStations, onOpenAbout, onToggleFavorite) }
+                item { TopBar(state, onOpenMenu, onOpenStations, onOpenAbout, onToggleFavorite) }
                 item { Hero(state, sky, day) }
                 if (snap == null) {
                     item {
@@ -176,12 +246,12 @@ fun HomeScreen(
 }
 
 @Composable
-private fun TopBar(state: WeatherUiState, onOpenStations: () -> Unit, onOpenAbout: () -> Unit, onToggleFavorite: () -> Unit) {
+private fun TopBar(state: WeatherUiState, onOpenMenu: () -> Unit, onOpenStations: () -> Unit, onOpenAbout: () -> Unit, onToggleFavorite: () -> Unit) {
     val p = LocalOrsi.current
     val st = state.station
     val fav = st != null && st.id in state.favorites
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onOpenStations) { Icon(Icons.Filled.Menu, contentDescription = UiText.STATIONS, tint = p.ink) }
+        IconButton(onClick = onOpenMenu) { Icon(Icons.Filled.Menu, contentDescription = UiText.MENU, tint = p.ink) }
         Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(onClick = onOpenStations).padding(vertical = 4.dp, horizontal = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(st?.nameFa ?: UiText.APP_NAME, color = p.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
