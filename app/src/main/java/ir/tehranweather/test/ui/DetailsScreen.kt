@@ -1,5 +1,7 @@
 package ir.tehranweather.test.ui
 
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -352,23 +354,81 @@ private fun HistoryCard(h: ir.tehranweather.test.data.OnThisDay, todayMax: Doubl
         h.recordHigh?.let { r -> Text(UiText.RECORD_HIGH + ": " + Fmt.temp(r.maxC) + " (" + Fmt.jalaliYear(r.year, h.monthDay) + ")", color = p.inkDim, style = MaterialTheme.typography.labelMedium) }
         h.recordLow?.let { r -> Text(UiText.RECORD_LOW + ": " + Fmt.temp(r.minC) + " (" + Fmt.jalaliYear(r.year, h.monthDay) + ")", color = p.inkDim, style = MaterialTheme.typography.labelMedium) }
         Text(UiText.wetYears(h.wetYears, h.days.size), color = p.inkDim, style = MaterialTheme.typography.labelMedium)
-        Spacer(Modifier.height(8.dp))
-        // Mini bars: each year's high, newest on the start side.
-        val maxes = h.days.mapNotNull { it.maxC }
-        val lo = (maxes.minOrNull() ?: 0.0) - 2
-        val hi = (maxes.maxOrNull() ?: 1.0)
-        Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
-            h.days.forEach { day ->
-                val f = day.maxC?.let { ((it - lo) / (hi - lo).coerceAtLeast(0.1)).toFloat().coerceIn(0.08f, 1f) } ?: 0.08f
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.fillMaxWidth().fillMaxHeight(f).clip(RoundedCornerShape(4.dp)).background(if ((day.precipMm ?: 0.0) >= 0.1) layerColor(p, MapLayer.PRECIP, 2) else p.warm.copy(alpha = 0.7f)))
-                }
-            }
+        Spacer(Modifier.height(10.dp))
+        HistoryChart(h, todayMax)
+
+    }
+}
+
+/**
+ * One bar per year: that year's high on this calendar day, its value written on top.
+ * Dashed line = the ten-year average high; the last bar (accent colour) is today; blue bars were rainy days.
+ */
+@Composable
+private fun HistoryChart(h: ir.tehranweather.test.data.OnThisDay, todayMax: Double?) {
+    val p = LocalOrsi.current
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val bars = h.days.map { Triple(Fmt.jalaliYear(it.year, h.monthDay).takeLast(2), it.maxC, (it.precipMm ?: 0.0) >= 0.1) } +
+        listOfNotNull(todayMax?.let { Triple(UiText.TODAY, it, false) })
+    val values = bars.mapNotNull { it.second }
+    if (values.isEmpty()) return
+    val lo = kotlin.math.floor(values.min()) - 3
+    val hi = kotlin.math.ceil(values.max()) + 1
+    val avg = h.avgMax
+    val rain = layerColor(p, MapLayer.PRECIP, 2)
+    val yearColor = p.warm.copy(alpha = 0.65f)
+    val todayColor = Glass.accent
+    val ink = p.ink.toArgb()
+    val dim = p.inkDim.toArgb()
+    Text(UiText.CHART_CAPTION, color = p.inkDim, style = MaterialTheme.typography.labelSmall)
+    Spacer(Modifier.height(6.dp))
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(130.dp)) {
+        val top = 16.dp.toPx()
+        val chartH = size.height - top
+        val n = bars.size
+        val slot = size.width / n
+        val bw = slot * 0.62f
+        fun y(v: Double) = top + chartH * (1f - ((v - lo) / (hi - lo)).toFloat().coerceIn(0f, 1f))
+        val paint = android.graphics.Paint().apply { isAntiAlias = true; textAlign = android.graphics.Paint.Align.CENTER; textSize = 10.sp.toPx() }
+        bars.forEachIndexed { i, (_, v, wet) ->
+            if (v == null) return@forEachIndexed
+            val idx = if (rtl) n - 1 - i else i
+            val cx = slot * idx + slot / 2
+            val isToday = i == n - 1 && todayMax != null
+            val c = if (isToday) todayColor else if (wet) rain else yearColor
+            val yt = y(v)
+            drawRoundRect(c, topLeft = androidx.compose.ui.geometry.Offset(cx - bw / 2, yt), size = androidx.compose.ui.geometry.Size(bw, size.height - yt),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+            paint.color = if (isToday) ink else dim
+            paint.isFakeBoldText = isToday
+            drawContext.canvas.nativeCanvas.drawText(Fmt.temp(v), cx, yt - 3.dp.toPx(), paint)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            h.days.forEach { day ->
-                Text(Fmt.jalaliYear(day.year, h.monthDay).takeLast(2), color = p.inkFaint, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-            }
+        if (avg != null) {
+            val ya = y(avg)
+            drawLine(p.ink.copy(alpha = 0.8f), androidx.compose.ui.geometry.Offset(0f, ya), androidx.compose.ui.geometry.Offset(size.width, ya), strokeWidth = 1.5.dp.toPx(),
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))
         }
+    }
+    Row(Modifier.fillMaxWidth()) {
+        bars.forEachIndexed { i, (label, _, _) ->
+            Text(label, color = if (i == bars.size - 1 && todayMax != null) p.ink else p.inkFaint, style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.weight(1f), textAlign = TextAlign.Center, maxLines = 1)
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        LegendDot(yearColor, UiText.LEGEND_YEAR)
+        LegendDot(rain, UiText.LEGEND_RAIN)
+        if (todayMax != null) LegendDot(todayColor, UiText.TODAY)
+    }
+    if (avg != null) Text(UiText.LEGEND_AVG + " " + Fmt.temp(avg), color = p.inkDim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+}
+
+@Composable
+private fun LegendDot(c: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(c))
+        Spacer(Modifier.width(4.dp))
+        Text(label, color = LocalOrsi.current.inkDim, style = MaterialTheme.typography.labelSmall)
     }
 }

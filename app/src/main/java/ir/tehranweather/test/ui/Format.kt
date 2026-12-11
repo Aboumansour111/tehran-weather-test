@@ -111,6 +111,11 @@ object UiText {
     const val RECORD_HIGH = "گرم‌ترین"
     const val RECORD_LOW = "سردترین"
     const val TODAY_VS_AVG = "امروز نسبت به میانگین"
+    const val CHART_CAPTION = "بیشینهٔ دمای همین روز در هر سال (سال‌ها شمسی)"
+    const val LEGEND_YEAR = "سال‌های گذشته"
+    const val LEGEND_RAIN = "روز بارانی"
+    const val LEGEND_AVG = "خط‌چین: میانگین ده سال،"
+    const val AQI_SHORT = "شاخص آلودگی هوا"
     const val WARMER = "گرم‌تر"
     const val COLDER = "سردتر"
     const val SAME_AS_AVG = "هم‌اندازهٔ میانگین"
@@ -126,7 +131,7 @@ object UiText {
         PM10, OZONE, NO2, SO2, CO, UG, NEXT_24H, DETAILS_LOADING, DETAILS_ERROR, NO_COORDS, MODEL_NOTE, MAP_HINT, RESET_ZOOM, NO_CLOUD,
         LEVEL_LOW, LEVEL_MID, LEVEL_HIGH, CLOUD_FULL, NO_PRECIP, NO_THUNDER,
         SEA, WAVE_HEIGHT, WAVE_PERIOD, SEA_TEMP, WAVE_MAX, ON_THIS_DAY, AVG_MAX, AVG_MIN, RECORD_HIGH, RECORD_LOW,
-        TODAY_VS_AVG, WARMER, COLDER, SAME_AS_AVG,
+        TODAY_VS_AVG, WARMER, COLDER, SAME_AS_AVG, CHART_CAPTION, LEGEND_YEAR, LEGEND_RAIN, LEGEND_AVG, AQI_SHORT,
     )
 
     /** "در ۳ سال از ۱۰ سال بارش داشته". */

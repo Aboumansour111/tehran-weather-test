@@ -376,6 +376,14 @@ private fun Hero(state: WeatherUiState, sky: Sky, day: Boolean) {
                         todayModel?.precipProbability?.let { UiText.CHANCE + " " + Fmt.percent(it) },
                     ).joinToString(" · ")
                     Text(line, color = p.ink, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
+                    state.details.details?.takeIf { it.stationId == state.station?.id }?.air?.usAqi?.let { aqi ->
+                        val band = ir.tehranweather.test.data.AqiBand.of(aqi)
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(aqiColor(band)))
+                            Spacer(Modifier.width(5.dp))
+                            Text(UiText.AQI_SHORT + " " + Fmt.int(aqi) + (band?.let { " · " + it.label } ?: ""), color = p.ink, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                     val sub = when {
                         state.offline -> UiText.OFFLINE
                         !s.currentFromIrimo -> UiText.ESTIMATE

@@ -115,6 +115,8 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
         refreshJob = viewModelScope.launch {
             val r = repo.refresh(st)
             _state.update { it.afterRefresh(st.id, r) }
+            // The home card shows the air-quality number; details keep a 30-minute cache, so this rarely hits the network.
+            loadDetails(force = false)
         }
     }
 
