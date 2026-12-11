@@ -6,8 +6,8 @@ import kotlin.math.roundToInt
 
 /** Every fixed piece of UI text lives here (scanned by tests: no technical or vendor wording). */
 object UiText {
-    const val APP_NAME = "اُرُسی"
-    const val APP_TITLE = "اُرُسی — هواشناسی ایستگاه‌های ایران"
+    const val APP_NAME = "اُرسی"
+    const val APP_TITLE = "اُرسی — هواشناسی ایستگاه‌های ایران"
     val SOURCE_IRIMO = ForecastSource.IRIMO.label
     val SOURCE_MODEL = ForecastSource.MODEL.label
     const val COMPARE = "مقایسه"
@@ -42,7 +42,7 @@ object UiText {
     const val HOURLY_PRECIP = "بارش ساعتی · میلی‌متر"
     const val HOURLY_PROB = "احتمال بارش ٪"
     const val NO_RAIN_48H = "بارشی در ۴۸ ساعت آینده پیش‌بینی نشده"
-    const val INSTALL_LABEL = "اُرُسی: هواشناسی شهرهای کشور"
+    const val INSTALL_LABEL = "اُرسی: هواشناسی شهرهای کشور"
     const val SNOW = "برف"
     const val MM = "میلی‌متر"
     const val CM = "سانتی‌متر"

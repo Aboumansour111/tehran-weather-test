@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** 0.5.0 "اُرُسی" design: palette values from the approved mockup and the meteogram spline. */
+/** 0.5.0 "اُرسی" design: palette values from the approved mockup and the meteogram spline. */
 class OrsiDesignTest {
     @Test fun dayAndNightPalettesMatchMockup() {
         val d = Orsi.of(night = false)

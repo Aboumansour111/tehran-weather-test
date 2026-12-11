@@ -36,7 +36,7 @@ object Glass {
     val model = Color(0xFFB7A6FF)
 }
 
-/** "اُرُسی" palette: a Persian sash window of stained glass. Day = warm paper, night = deep ink. */
+/** "اُرسی" palette: a Persian sash window of stained glass. Day = warm paper, night = deep ink. */
 @Immutable
 data class Orsi(
     val night: Boolean,

@@ -75,9 +75,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk "orosi-${{ inputs.release_tag }}-debug.apk"
-          ls -l "orosi-${{ inputs.release_tag }}-debug.apk"
-          gh release upload "${{ inputs.release_tag }}" "orosi-${{ inputs.release_tag }}-debug.apk" -R "${{ github.repository }}" --clobber
+          cp app/build/outputs/apk/debug/app-debug.apk "orsi-${{ inputs.release_tag }}-debug.apk"
+          ls -l "orsi-${{ inputs.release_tag }}-debug.apk"
+          gh release upload "${{ inputs.release_tag }}" "orsi-${{ inputs.release_tag }}-debug.apk" -R "${{ github.repository }}" --clobber
       # Artifact storage can hit the account quota; the APK is also attached to the release above.
       - name: Upload debug APK
         continue-on-error: true

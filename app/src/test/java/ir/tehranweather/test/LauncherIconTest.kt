@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** v0.5.1 «اُرُسی» launcher icon: adaptive (bg/fg/monochrome) + legacy PNG mipmaps; old vector icon removed. */
+/** v0.5.1 «اُرسی» launcher icon: adaptive (bg/fg/monochrome) + legacy PNG mipmaps; old vector icon removed. */
 class LauncherIconTest {
     private val res = File("src/main/res")
 

@@ -6,28 +6,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** v0.5.1 rename: launcher label «اُرُسی», applicationId ir.orosi.weather, Kotlin namespace unchanged. */
+/** v0.5.1 rename: launcher label «اُرسی», applicationId ir.orosi.weather, Kotlin namespace unchanged. */
 class AppIdentityTest {
-    @Test fun appNameIsOrosi() {
-        assertEquals("اُرُسی", UiText.APP_NAME)
-        assertEquals("اُرُسی — هواشناسی ایستگاه‌های ایران", UiText.APP_TITLE)
+    @Test fun appNameIsOrsi() {
+        assertEquals("اُرسی", UiText.APP_NAME)
+        assertEquals("اُرسی — هواشناسی ایستگاه‌های ایران", UiText.APP_TITLE)
         val strings = File("src/main/res/values/strings.xml").readText()
-        assertTrue(strings.contains("<string name=\"app_name\">اُرُسی</string>"))
+        assertTrue(strings.contains("<string name=\"app_name\">اُرسی</string>"))
     }
 
-    @Test fun applicationIdIsOrosi() {
+    @Test fun applicationIdIsKept() {
         val gradle = File("build.gradle.kts").readText()
         assertTrue(gradle.contains("applicationId = \"ir.orosi.weather\""))
         assertTrue(gradle.contains("namespace = \"ir.tehranweather.test\""))
-        assertTrue(gradle.contains("versionName = \"0.8.3\""))
-        assertTrue(gradle.contains("versionCode = 15"))
+        assertTrue(gradle.contains("versionName = \"0.8.4\""))
+        assertTrue(gradle.contains("versionCode = 16"))
         assertTrue(gradle.contains("minSdk = 24"))
     }
 
     @Test fun installLabelIsLongLauncherLabelShort() {
-        assertEquals("اُرُسی: هواشناسی شهرهای کشور", UiText.INSTALL_LABEL)
+        assertEquals("اُرسی: هواشناسی شهرهای کشور", UiText.INSTALL_LABEL)
         val strings = File("src/main/res/values/strings.xml").readText()
-        assertTrue(strings.contains("<string name=\"app_install_label\">اُرُسی: هواشناسی شهرهای کشور</string>"))
+        assertTrue(strings.contains("<string name=\"app_install_label\">اُرسی: هواشناسی شهرهای کشور</string>"))
         val manifest = File("src/main/AndroidManifest.xml").readText()
         val app = manifest.substringAfter("<application").substringBefore("<activity")
         assertTrue(app.contains("android:label=\"@string/app_install_label\""))

@@ -271,7 +271,7 @@ private fun TopBar(state: WeatherUiState, onOpenMenu: () -> Unit, onOpenStations
 }
 
 // ---------------------------------------------------------------------------------------------
-// Hero: arched sash window (اُرُسی) drawn in a 358×330 design box, scaled to the screen width.
+// Hero: arched sash window (اُرسی) drawn in a 358×330 design box, scaled to the screen width.
 // ---------------------------------------------------------------------------------------------
 
 private const val WIN_W = 358f
