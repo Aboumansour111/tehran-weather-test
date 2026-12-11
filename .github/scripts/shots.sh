@@ -2,7 +2,7 @@
 # Captures the first-launch picker, home (day/night), the three forecast tabs and the station list on a real emulator.
 set -u
 mkdir -p shots
-PKG=ir.orosi.weather
+PKG=ir.orsi.weather
 ACT=$PKG/ir.tehranweather.test.MainActivity  # applicationId differs from the Kotlin namespace
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell settings put system font_scale 1.0

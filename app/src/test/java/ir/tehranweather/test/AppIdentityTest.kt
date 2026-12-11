@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** v0.5.1 rename: launcher label «اُرسی», applicationId ir.orosi.weather, Kotlin namespace unchanged. */
+/** v0.5.1 rename: launcher label «اُرسی», applicationId ir.orsi.weather, Kotlin namespace unchanged. */
 class AppIdentityTest {
     @Test fun appNameIsOrsi() {
         assertEquals("اُرسی", UiText.APP_NAME)
@@ -17,10 +17,10 @@ class AppIdentityTest {
 
     @Test fun applicationIdIsKept() {
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("applicationId = \"ir.orosi.weather\""))
+        assertTrue(gradle.contains("applicationId = \"ir.orsi.weather\""))
         assertTrue(gradle.contains("namespace = \"ir.tehranweather.test\""))
-        assertTrue(gradle.contains("versionName = \"0.8.4\""))
-        assertTrue(gradle.contains("versionCode = 16"))
+        assertTrue(gradle.contains("versionName = \"0.8.5\""))
+        assertTrue(gradle.contains("versionCode = 17"))
         assertTrue(gradle.contains("minSdk = 24"))
     }
 
