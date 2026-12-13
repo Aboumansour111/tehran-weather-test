@@ -50,9 +50,13 @@ class OrsiDesignTest {
         assertTrue(Spline.segments(floatArrayOf(1f), floatArrayOf(1f)).isEmpty())
     }
 
-    @Test fun manifestKeepsOnlyInternetPermission() {
+    /** 0.8.8: Tapsell needs ACCESS_NETWORK_STATE; the SDK-declared AD_ID is stripped; nothing else is declared. */
+    @Test fun manifestKeepsOnlyInternetAndNetworkStatePermissions() {
         val m = File("src/main/AndroidManifest.xml").readText()
-        val perms = Regex("uses-permission[^>]*android:name=\"([^\"]+)\"").findAll(m).map { it.groupValues[1] }.toList()
-        assertEquals(listOf("android.permission.INTERNET"), perms)
+        val tags = Regex("<uses-permission[^>]*>").findAll(m).map { it.value }.toList()
+        val name = { t: String -> Regex("android:name=\"([^\"]+)\"").find(t)!!.groupValues[1] }
+        assertEquals(listOf("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"),
+            tags.filterNot { it.contains("tools:node=\"remove\"") }.map(name))
+        assertEquals(listOf("com.google.android.gms.permission.AD_ID"), tags.filter { it.contains("tools:node=\"remove\"") }.map(name))
     }
 }
