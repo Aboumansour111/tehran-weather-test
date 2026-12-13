@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ir.tehranweather.test.ads.AdPlacement
 import ir.tehranweather.test.data.Digits
 import ir.tehranweather.test.data.ExtremeKind
 import ir.tehranweather.test.data.Jalali
@@ -105,6 +106,7 @@ fun ExtremesScreen(
                             rest.forEachIndexed { i, r -> RankRow(r, showDivider = i > 0, onSelect = onSelect) }
                         }
                     }
+                    item(key = "ad") { AdSlot(AdPlacement.EXTREMES_BOTTOM) }
                     if (result != null) item(key = "foot") {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
                             Text(UpdatedLabel.of(result.fetchedAtMillis, System.currentTimeMillis()), color = p.inkDim, style = MaterialTheme.typography.labelMedium)

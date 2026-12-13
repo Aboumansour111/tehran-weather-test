@@ -3,8 +3,11 @@ package ir.tehranweather.test.ads
 import android.app.Activity
 import android.view.ViewGroup
 
-/** Where an ad may appear. Both placements currently use the single standard-banner zone [AdsConfig.BANNER_ZONE_ID]. */
-enum class AdPlacement { HOME_BOTTOM, STATION_LIST }
+/**
+ * Where an ad may appear. All placements use the single standard-banner zone [AdsConfig.BANNER_ZONE_ID].
+ * Banners sit only at the end of scrolling content (never over the map, the drawer, About or privacy).
+ */
+enum class AdPlacement { HOME_BOTTOM, STATION_LIST, DETAILS_BOTTOM, EXTREMES_BOTTOM }
 
 /**
  * Ad network abstraction. [TapsellAdsManager] (Tapsell Plus) is used when [AdsConfig.ENABLED];

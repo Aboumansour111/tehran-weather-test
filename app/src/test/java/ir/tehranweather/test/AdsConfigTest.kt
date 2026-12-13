@@ -20,6 +20,12 @@ class AdsConfigTest {
         assertTrue(AdsConfig.BANNER_ZONE_ID.isEmpty() || Regex("[0-9a-f]{24}").matches(AdsConfig.BANNER_ZONE_ID))
     }
 
+    @Test fun bannersOnlyOnScrollingScreens() {
+        val ui = File("src/main/java/ir/tehranweather/test/ui")
+        val used = ui.listFiles()!!.filter { it.readText().contains("AdSlot(AdPlacement.") }.map { it.name }.toSet()
+        assertEquals(setOf("HomeScreen.kt", "StationsScreen.kt", "DetailsScreen.kt", "ExtremesScreen.kt"), used)
+    }
+
     @Test fun noAdIdOrLocationPermission() {
         val manifest = File("src/main/AndroidManifest.xml").readText()
         assertTrue(manifest.contains("com.google.android.gms.permission.AD_ID\"\n        tools:node=\"remove\""))

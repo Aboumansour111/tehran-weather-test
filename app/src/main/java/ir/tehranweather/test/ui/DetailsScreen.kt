@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ir.tehranweather.test.ads.AdPlacement
 import ir.tehranweather.test.data.AqiBand
 import ir.tehranweather.test.data.DetailHour
 import ir.tehranweather.test.data.DetailsParser
@@ -114,6 +115,7 @@ fun DetailsScreen(state: WeatherUiState, onBack: () -> Unit, onReload: () -> Uni
                         if (d.hours.isNotEmpty()) item(key = "strip") { HoursCard(d.hours) }
                         item(key = "air") { AirCard(d.air, d.airError) }
                         item(key = "tiles") { DetailTiles(d) }
+                        item(key = "ad") { AdSlot(AdPlacement.DETAILS_BOTTOM) }
                         item(key = "foot") {
                             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
                                 Text(UpdatedLabel.of(d.fetchedAtMillis, System.currentTimeMillis()), color = p.inkDim, style = MaterialTheme.typography.labelMedium)
