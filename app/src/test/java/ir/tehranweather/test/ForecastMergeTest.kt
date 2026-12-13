@@ -4,7 +4,6 @@ import ir.tehranweather.test.data.DailyForecast
 import ir.tehranweather.test.data.ForecastMerge
 import ir.tehranweather.test.data.IrimoApiParser
 import ir.tehranweather.test.data.IrimoDay
-import ir.tehranweather.test.data.OpenMeteoParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -16,7 +15,7 @@ class ForecastMergeTest {
 
     @Test fun mergesBothSourcesByDate() {
         val irimo = IrimoApiParser.parseForecast(res("irimo_api_forecast_40754.json"))
-        val model = OpenMeteoParser.parse(res("open_meteo_full_sample.json")).daily
+        val model = (10..16).map { DailyForecast("2026-12-$it", 9.0, 1.0, null, 0) }
         val days = ForecastMerge.merge(irimo, model, "2026-12-10")
         assertEquals(7, days.size)
         assertEquals("2026-12-10", days[0].date)
@@ -48,16 +47,5 @@ class ForecastMergeTest {
         assertTrue(IrimoApiParser.parseForecast(json, minDate = "2026-12-10").isEmpty())
         assertEquals(1, IrimoApiParser.parseForecast(json).size)
         assertTrue(IrimoApiParser.parseForecast("").isEmpty())
-    }
-
-    @Test fun modelHourlyAndSunTimes() {
-        val d = OpenMeteoParser.parse(res("open_meteo_full_sample.json"))
-        assertEquals(48, d.hourly.size)
-        assertEquals("2026-12-10T13:00", d.hourly[0].time)
-        assertEquals(13, d.hourly[0].hour)
-        assertEquals(6.0, d.hourly[0].tempC!!, 0.0)
-        assertEquals("07:03", d.sunrise)
-        assertEquals(true, d.isDay)
-        assertTrue(OpenMeteoParser.url(35.693, 51.309).contains("latitude=35.6930&longitude=51.3090"))
     }
 }

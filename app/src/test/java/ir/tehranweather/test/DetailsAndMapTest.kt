@@ -5,6 +5,7 @@ import ir.tehranweather.test.data.AqiBand
 import ir.tehranweather.test.data.DetailsParser
 import ir.tehranweather.test.data.ExtremesResult
 import ir.tehranweather.test.data.MapLayer
+import ir.tehranweather.test.data.MetNo
 import ir.tehranweather.test.data.NationalExtremes
 import ir.tehranweather.test.data.NationalMap
 import ir.tehranweather.test.data.Station
@@ -30,29 +31,22 @@ class DetailsAndMapTest {
 
     // ---- details ------------------------------------------------------------------------------
 
-    @Test fun forecastUrlAsksForEveryDetailField() {
-        val u = DetailsParser.forecastUrl(35.6892, 51.389)
-        listOf("cloud_cover_low", "cloud_cover_mid", "cloud_cover_high", "cape", "uv_index", "dew_point_2m", "pressure_msl",
-            "wind_gusts_10m", "freezing_level_height", "soil_temperature_0cm", "sunshine_duration", "forecast_hours=24")
-            .forEach { assertTrue(it, u.contains(it)) }
-        assertTrue(u.contains("latitude=35.6892&longitude=51.3890"))
-    }
-
-    /** details_forecast_sample.json: real answer for Tehran, captured 2026-12-10. */
+    /** metno_complete_tehran.json: real MET Norway Locationforecast answer for Tehran, captured 2026-12-13 07:16 UTC. */
     @Test fun parsesRealForecastSample() {
-        val d = DetailsParser.parseForecast(res("details_forecast_sample.json"), "40754", 5L)!!
+        val d = MetNo.parseDetails(res("metno_complete_tehran.json"), "40754", MetNoTest.NOW)!!
         assertEquals("40754", d.stationId)
-        assertEquals(5L, d.fetchedAtMillis)
+        assertEquals(MetNoTest.NOW, d.fetchedAtMillis)
         assertEquals(24, d.hours.size)
         assertNotNull(d.pressureHpa)
         assertNotNull(d.cloudCover)
-        assertNotNull(d.sunshineSecondsToday)
+        assertNull(d.gustsKmh) // not in the model outside the Nordic area
+        assertNull(d.sunshineSecondsToday)
         assertTrue(d.hours.first().time.contains("T"))
     }
 
     @Test fun badBodiesGiveNull() {
-        assertNull(DetailsParser.parseForecast("not json", "1", 0))
-        assertNull(DetailsParser.parseForecast("{\"error\":true,\"reason\":\"x\"}", "1", 0))
+        assertNull(MetNo.parseDetails("not json", "1", 0))
+        assertNull(MetNo.parseDetails("{\"error\":true,\"reason\":\"x\"}", "1", 0))
     }
 
     @Test fun combineKeepsWhateverArrived() {
@@ -90,7 +84,7 @@ class DetailsAndMapTest {
     }
 
     @Test fun peakThunderLooksAhead() {
-        val d = DetailsParser.parseForecast(res("details_forecast_sample.json"), "1", 0)!!
+        val d = MetNo.parseDetails(res("metno_complete_tehran.json"), "1", MetNoTest.NOW)!!
         val stormy = d.copy(hours = d.hours.mapIndexed { i, h -> if (i == 5) h.copy(weatherCode = 95) else h })
         assertEquals(ThunderRisk.HIGH, DetailsParser.peakThunder(stormy))
     }

@@ -55,8 +55,9 @@ data class HourlyPoint(
     val hour: Int get() = time.substringAfter('T').substringBefore(':').toIntOrNull() ?: 0
 }
 
+/** The model forecast for one station (MET Norway Locationforecast), already in app units and Tehran time. */
 @Serializable
-data class OpenMeteoData(
+data class ModelData(
     val tempC: Double?,
     val humidity: Int?,
     val apparentC: Double?,

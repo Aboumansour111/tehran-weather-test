@@ -4,7 +4,7 @@ import ir.tehranweather.test.data.DailyForecast
 import ir.tehranweather.test.data.ForecastSource
 import ir.tehranweather.test.data.IrimoDay
 import ir.tehranweather.test.data.Jalali
-import ir.tehranweather.test.data.OpenMeteoParser
+import ir.tehranweather.test.data.MetNo
 import ir.tehranweather.test.data.WeatherSnapshot
 import ir.tehranweather.test.ui.DayCaption
 import ir.tehranweather.test.ui.Fmt
@@ -21,41 +21,15 @@ import org.junit.Test
 class PrecipitationTest {
     private fun res(name: String) = javaClass.classLoader!!.getResource(name)!!.readText(Charsets.UTF_8)
 
-    @Test fun urlRequestsAmounts() {
-        val u = OpenMeteoParser.url(35.69, 51.31)
-        assertTrue(u.contains("precipitation_sum"))
-        assertTrue(u.contains("snowfall_sum"))
-        assertTrue(u.contains("&hourly=temperature_2m,weather_code,precipitation_probability,precipitation&"))
-    }
-
     @Test fun parsesDailyAndHourlyAmountsFromRealResponse() {
-        val d = OpenMeteoParser.parse(res("open_meteo_precip_sample.json"))
+        val d = MetNo.parse(res("metno_complete_tehran.json"), MetNoTest.NOW, 35.69, 51.31)!!
         assertEquals(7, d.daily.size)
         assertEquals(48, d.hourly.size)
-        assertEquals(2.1, d.daily[5].precipSumMm!!, 0.001)
         assertEquals(0.0, d.daily[0].precipSumMm!!, 0.001)
-        assertEquals(0.0, d.daily[5].snowfallSumCm!!, 0.001)
+        assertEquals(1.0, d.daily[1].precipSumMm!!, 0.001)
+        assertEquals(15.3, d.daily[4].precipSumMm!!, 0.001)
+        assertTrue(d.daily.all { it.snowfallSumCm == null && it.precipProbability == null })
         assertEquals(0.0, d.hourly[0].precipMm!!, 0.001)
-    }
-
-    @Test fun parsesNonZeroAndNullHourlyAmounts() {
-        val json = """{"hourly":{"time":["2026-12-14T10:00","2026-12-14T11:00","2026-12-14T12:00"],
-            "temperature_2m":[5.0,4.0,3.5],"precipitation":[0.3,null,1.25]},
-            "daily":{"time":["2026-12-14"],"temperature_2m_max":[8.0],"temperature_2m_min":[1.0],
-            "precipitation_sum":[4.2],"snowfall_sum":[1.4]}}"""
-        val d = OpenMeteoParser.parse(json)
-        assertEquals(0.3, d.hourly[0].precipMm!!, 0.001)
-        assertNull(d.hourly[1].precipMm)
-        assertEquals(1.25, d.hourly[2].precipMm!!, 0.001)
-        assertEquals(4.2, d.daily[0].precipSumMm!!, 0.001)
-        assertEquals(1.4, d.daily[0].snowfallSumCm!!, 0.001)
-    }
-
-    @Test fun olderResponsesWithoutAmountsGiveNull() {
-        val d = OpenMeteoParser.parse(res("open_meteo_full_sample.json"))
-        assertTrue(d.daily.isNotEmpty())
-        assertTrue(d.daily.all { it.precipSumMm == null && it.snowfallSumCm == null })
-        assertTrue(d.hourly.all { it.precipMm == null })
     }
 
     @Test fun offlineCacheFromBeforeThisVersionStillLoads() {

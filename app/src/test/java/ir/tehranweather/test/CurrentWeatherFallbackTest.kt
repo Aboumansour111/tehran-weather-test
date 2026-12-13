@@ -1,7 +1,7 @@
 package ir.tehranweather.test
 
 import ir.tehranweather.test.data.IrimoApiParser
-import ir.tehranweather.test.data.OpenMeteoParser
+import ir.tehranweather.test.data.MetNo
 import ir.tehranweather.test.data.SnapshotBuilder
 import ir.tehranweather.test.data.WeatherRepository
 import ir.tehranweather.test.data.Station
@@ -16,7 +16,7 @@ import org.junit.Test
 
 class CurrentWeatherFallbackTest {
     private fun res(name: String) = javaClass.classLoader!!.getResource(name)!!.readText(Charsets.UTF_8)
-    private val om get() = OpenMeteoParser.parse(res("open_meteo_full_sample.json"))
+    private val om get() = MetNo.parse(res("metno_complete_tehran.json"), MetNoTest.NOW, 35.69, 51.31)!!
     private val mehrabad = Station("40754", "تهران مهرآباد", "Tehran", 35.69, 51.31, 7)
 
     @Test fun irimoCurrentWinsWhenAvailable() {

@@ -2,14 +2,6 @@ package ir.tehranweather.test.data
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.jsonObject
-import java.util.Locale
 
 /** One hour of the details screen (next 24 hours). */
 @Serializable
@@ -146,66 +138,10 @@ enum class UvBand(val label: String) {
     }
 }
 
-/** Requests and parsing for the details screen (external model; air quality comes from [DoeAir]). */
+/** Details screen helpers (model values come from [MetNo.parseDetails]; air quality from [DoeAir]). */
 object DetailsParser {
     const val CACHE_TTL_MS = 30L * 60 * 1000
     private val json = Json { ignoreUnknownKeys = true }
-
-    private fun coords(lat: Double, lon: Double) =
-        "latitude=" + String.format(Locale.US, "%.4f", lat) + "&longitude=" + String.format(Locale.US, "%.4f", lon)
-
-    fun forecastUrl(lat: Double, lon: Double): String =
-        "https://api.open-meteo.com/v1/forecast?" + coords(lat, lon) +
-            "&current=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,pressure_msl,wind_gusts_10m," +
-            "wind_direction_10m,dew_point_2m,precipitation,cape,weather_code,uv_index,visibility,freezing_level_height," +
-            "soil_temperature_0cm,soil_moisture_0_to_1cm" +
-            "&hourly=cloud_cover,precipitation_probability,precipitation,cape,weather_code,uv_index" +
-            "&daily=uv_index_max,sunshine_duration,et0_fao_evapotranspiration" +
-            "&forecast_days=1&forecast_hours=24&timezone=Asia%2FTehran"
-
-    /** Null when the body is not a usable forecast. */
-    fun parseForecast(body: String, stationId: String, nowMillis: Long): StationDetails? {
-        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return null
-        if (root["error"] != null) return null
-        val c = root["current"] as? JsonObject ?: return null
-        val h = root["hourly"] as? JsonObject
-        val d = root["daily"] as? JsonObject
-        val hours = (h?.get("time") as? JsonArray).orEmpty().mapIndexed { i, t ->
-            DetailHour(
-                time = (t as JsonPrimitive).content,
-                cloudCover = h!!.num("cloud_cover", i)?.toInt(),
-                precipProbability = h.num("precipitation_probability", i)?.toInt(),
-                precipMm = h.num("precipitation", i),
-                cape = h.num("cape", i),
-                weatherCode = h.num("weather_code", i)?.toInt(),
-                uvIndex = h.num("uv_index", i),
-            )
-        }
-        return StationDetails(
-            stationId = stationId,
-            fetchedAtMillis = nowMillis,
-            cloudCover = c.dbl("cloud_cover")?.toInt(),
-            cloudLow = c.dbl("cloud_cover_low")?.toInt(),
-            cloudMid = c.dbl("cloud_cover_mid")?.toInt(),
-            cloudHigh = c.dbl("cloud_cover_high")?.toInt(),
-            pressureHpa = c.dbl("pressure_msl"),
-            gustsKmh = c.dbl("wind_gusts_10m"),
-            windDirDeg = c.dbl("wind_direction_10m")?.toInt(),
-            dewPointC = c.dbl("dew_point_2m"),
-            precipMm = c.dbl("precipitation"),
-            cape = c.dbl("cape"),
-            weatherCode = c.dbl("weather_code")?.toInt(),
-            uvIndex = c.dbl("uv_index"),
-            visibilityM = c.dbl("visibility"),
-            freezingLevelM = c.dbl("freezing_level_height"),
-            soilTempC = c.dbl("soil_temperature_0cm"),
-            soilMoisture = c.dbl("soil_moisture_0_to_1cm"),
-            uvMaxToday = d?.num("uv_index_max", 0),
-            sunshineSecondsToday = d?.num("sunshine_duration", 0),
-            et0MmToday = d?.num("et0_fao_evapotranspiration", 0),
-            hours = hours,
-        )
-    }
 
     /** Joins the two answers; either may be missing. Null when both failed. */
     fun combine(forecast: StationDetails?, air: AirQuality?, stationId: String, nowMillis: Long): StationDetails? = when {
@@ -226,12 +162,4 @@ object DetailsParser {
     /** A cache written before 0.8.6 holds the old air-quality shape; it decodes with no index and is dropped. */
     fun decode(s: String): StationDetails? = runCatching { json.decodeFromString(StationDetails.serializer(), s) }.getOrNull()
         ?.let { d -> if (d.air != null && d.air.aqi == null) d.copy(air = null) else d }
-
-    private fun JsonObject.num(key: String, i: Int): Double? =
-        (this[key] as? JsonArray)?.let { if (i < it.size) it[i].d() else null }
-
-    private fun JsonObject.dbl(key: String): Double? = this[key].d()
-
-    private fun JsonElement?.d(): Double? =
-        if (this == null || this is JsonNull) null else (this as? JsonPrimitive)?.doubleOrNull?.takeIf { !it.isNaN() }
 }

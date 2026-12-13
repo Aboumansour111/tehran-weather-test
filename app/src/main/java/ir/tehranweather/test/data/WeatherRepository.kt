@@ -1,6 +1,8 @@
 package ir.tehranweather.test.data
 
 import android.content.Context
+import android.util.Log
+import ir.tehranweather.test.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -50,6 +52,40 @@ class WeatherRepository(private val context: Context) {
 
     private fun cacheFile(stationId: String) = File(cacheDir, "snap_$stationId.json")
 
+    // ---- model forecast: MET Norway Locationforecast (home and details share one cached answer) ----
+
+    private val metNoDir = File(cacheDir, "metno").apply { mkdirs() }
+    private val metNoUserAgent = MetNo.userAgent(BuildConfig.VERSION_NAME)
+
+    private fun metNoFile(url: String) = File(metNoDir, "lf_" + Integer.toHexString(url.hashCode()) + ".json")
+
+    private val metNo = MetNoSource(
+        transport = { url, ifModifiedSince -> metNoGet(url, ifModifiedSince) },
+        load = { url -> runCatching { metNoFile(url).takeIf { it.exists() }?.let { MetNoSource.decode(it.readText()) } }.getOrNull() },
+        save = { e -> writeAtomic(metNoFile(e.url), MetNoSource.encode(e)) },
+        log = { Log.w("OrsiMetNo", it) },
+    )
+
+    /** The Locationforecast body for a point, from the device cache until it expires (blocking; call on IO). */
+    private fun modelBody(lat: Double, lon: Double): String? = metNo.body(MetNo.url(lat, lon), System.currentTimeMillis())
+
+    /** One GET (never HEAD) with the identifying User-Agent and, when we hold a copy, If-Modified-Since. */
+    private fun metNoGet(url: String, ifModifiedSince: String?): MetNoResponse = try {
+        val b = Request.Builder().url(url).get().header("User-Agent", metNoUserAgent)
+        if (ifModifiedSince != null) b.header("If-Modified-Since", ifModifiedSince)
+        client.newCall(b.build()).execute().use { r ->
+            MetNoResponse(
+                code = r.code,
+                body = if (r.code == 200 || r.code == 203) r.body?.string() else null,
+                expires = r.header("Expires"),
+                lastModified = r.header("Last-Modified"),
+                retryAfter = r.header("Retry-After"),
+            )
+        }
+    } catch (_: Exception) {
+        MetNoResponse(code = 0)
+    }
+
     /** Bundled list (works offline on first launch), replaced by a fresh copy from IRIMO at most weekly. */
     suspend fun stations(): List<Station> = withContext(Dispatchers.IO) {
         val cached = runCatching {
@@ -90,13 +126,13 @@ class WeatherRepository(private val context: Context) {
                 ?.let { runCatching { IrimoApiParser.parseForecast(it, minDate = today) }.getOrNull() }
                 .orEmpty()
         }
-        val om = async(Dispatchers.IO) {
+        val model = async(Dispatchers.IO) {
             val lat = station.lat
             val lon = station.lon
             if (lat == null || lon == null) null
-            else get(OpenMeteoParser.url(lat, lon), irimo = false)?.let { runCatching { OpenMeteoParser.parse(it) }.getOrNull() }
+            else modelBody(lat, lon)?.let { body -> runCatching { MetNo.parse(body, System.currentTimeMillis(), lat, lon) }.getOrNull() }
         }
-        val snapshot = SnapshotBuilder.build(station.id, cur.await(), fc.await(), om.await(), System.currentTimeMillis())
+        val snapshot = SnapshotBuilder.build(station.id, cur.await(), fc.await(), model.await(), System.currentTimeMillis())
         if (snapshot != null) {
             withContext(Dispatchers.IO) { writeAtomic(cacheFile(station.id), json.encodeToString(WeatherSnapshot.serializer(), snapshot)) }
             RefreshOutcome(snapshot, fromCache = false)
@@ -135,7 +171,7 @@ class WeatherRepository(private val context: Context) {
         val lat = station.lat ?: return@coroutineScope null
         val lon = station.lon ?: return@coroutineScope null
         val now = System.currentTimeMillis()
-        val fc = async(Dispatchers.IO) { get(DetailsParser.forecastUrl(lat, lon), irimo = false)?.let { DetailsParser.parseForecast(it, station.id, now) } }
+        val fc = async(Dispatchers.IO) { modelBody(lat, lon)?.let { runCatching { MetNo.parseDetails(it, station.id, now) }.getOrNull() } }
         val air = async(Dispatchers.IO) { doeNational()?.let { DoeAir.resolve(it, station.nameFa, station.province, lat, lon) } }
         val sea = async(Dispatchers.IO) { get(SeaAndHistory.marineUrl(lat, lon), irimo = false)?.let { SeaAndHistory.parseMarine(it) } }
         val today = todayIso()

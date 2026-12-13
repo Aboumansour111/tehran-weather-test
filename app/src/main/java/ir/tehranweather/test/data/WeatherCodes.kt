@@ -3,7 +3,7 @@ package ir.tehranweather.test.data
 /** Visual sky family the animated background draws. */
 enum class Sky { CLEAR, PARTLY, CLOUDY, FOG, DUST, RAIN, SNOW, STORM }
 
-/** WMO weather code -> Persian condition text (external model) and sky family. */
+/** WMO weather code (the model's symbols are mapped onto it, see [MetNo.wmoOf]) -> Persian condition text and sky family. */
 object WeatherCodes {
     /** «مه» as a whole word (not inside همراه or مهرآباد). */
     private val FOG_WORD = Regex("(^|[\\s،])مه($|[\\s،\u200c]|آلود)")
@@ -21,6 +21,8 @@ object WeatherCodes {
         63 -> "باران"
         65 -> "باران شدید"
         66, 67 -> "باران یخ‌زده"
+        68 -> "برف و باران"
+        69 -> "برف و باران شدید"
         71 -> "برف خفیف"
         73 -> "برف"
         75 -> "برف سنگین"
@@ -39,7 +41,7 @@ object WeatherCodes {
         3 -> Sky.CLOUDY
         45, 48 -> Sky.FOG
         in 51..67, in 80..82 -> Sky.RAIN
-        in 71..77, 85, 86 -> Sky.SNOW
+        68, 69, in 71..77, 85, 86 -> Sky.SNOW
         in 95..99 -> Sky.STORM
         else -> null
     }
