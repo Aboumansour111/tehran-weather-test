@@ -21,8 +21,16 @@
 - Open-Meteo (CC BY 4.0) still serves only: the national coldest/warmest sweep and map (`api.open-meteo.com/v1/forecast`, many points per request — must not go to met.no), sea state (`marine-api.open-meteo.com`) and "this day in 10 years" (`archive-api.open-meteo.com`). Its free tier is non-commercial — enabling ads needs a commercial plan or replacements for these three.
 - Air quality (since 0.8.6): Iran Department of Environment national monitoring system, public and unauthenticated, "now" index (same as the official app; formats per the open-source client ZethRise/AirCheck): `GET https://aqms.doe.ir/Home/LoadAQIMap?id=2` (stations: `T` time, `D[]` with `t` lat, `n` lon, `V` active, `S` station, `R` "province - city", `P` pollutant, `A` AQI) and `POST https://aqms.doe.ir/Home/GetAQIDataByRegion/` form `Date=<Jalali yyyy/MM/dd HH:00, ASCII digits>&type=2` (city rows: `StateName_Fa`, `Region_Fa`, `Pollutant`, `Date_Shamsi`, `AQI`, sub-indices `PM2_5`, `PM10`, `O3`, `NO2`, `SO2`, `CO`). Answers only from Iranian networks. Credited in About.
 
-## تبلیغات (بعداً)
-هیچ SDK تبلیغاتی اضافه نشده. جای بنرها از قبل طراحی شده: `ui/AdSlot.kt` (پایین صفحه اصلی و در فهرست ایستگاه‌ها) که تا `AdsConfig.ENABLED = false` است ارتفاع صفر دارد. رابط `ads/AdsManager` با پیاده‌سازی `NoOpAdsManager` آماده است تا Tapsell (مثل اپ «حرف‌به‌حرف») بعداً با پیاده‌سازی همین رابط و روشن کردن پرچم وصل شود.
+## تبلیغات (Tapsell)
+از نسخه 0.8.8 بنر استاندارد 320×50 تپسل (Tapsell Plus `ir.tapsell.plus:tapsell-plus-sdk-android:2.3.3`، همان SDK اپ «حرف‌به‌حرف»، از Maven Central) در دو جای از پیش طراحی‌شده نمایش داده می‌شود: پایین صفحه اصلی و در فهرست ایستگاه‌ها (`ui/AdSlot.kt`). تبلیغ تمام‌صفحه (interstitial) و جایزه‌ای ندارد.
+- تنظیمات در `ads/AdsManager.kt` → `AdsConfig`: `TAPSELL_APP_KEY` (کلید برنامه از app.tapsell.ir)، `BANNER_ZONE_ID` (شناسه زون بنر استاندارد). `ENABLED` خودکار برابر «زون خالی نیست» است؛ با `BANNER_ZONE_ID = ""` همه‌چیز خاموش است: `NoOpAdsManager`، ارتفاع صفر و SDK اصلاً مقداردهی نمی‌شود.
+- پیاده‌سازی: `ads/TapsellAdsManager.kt`. SDK بعد از اولین فریم و فقط وقتی تبلیغ روشن است مقداردهی می‌شود. جای بنر تا نمایش واقعی بنر ارتفاع صفر دارد و در صورت خطا یا نبودِ تبلیغ (no-fill) جمع می‌ماند؛ هیچ فراخوانی UI را مسدود نمی‌کند و هر خطای SDK گرفته می‌شود.
+- مجوزها: `ACCESS_NETWORK_STATE` (لازم برای SDK). خود SDK هنگام ادغام manifest مجوزهای عادی `WAKE_LOCK`، `ACCESS_WIFI_STATE` و `CHANGE_WIFI_STATE` را هم اضافه می‌کند (بدون درخواست از کاربر). مجوز موقعیت مکانی یا تلفن اضافه نشده.
+
+### حریم خصوصی
+تبلیغات از طریق تپسل نمایش داده می‌شود و SDK تپسل ممکن است شناسه تبلیغاتی دستگاه (Advertising ID) و اطلاعات فنی دستگاه و شبکه را برای نمایش و سنجش تبلیغ جمع‌آوری کند. مجوز `com.google.android.gms.permission.AD_ID` که SDK به‌طور پیش‌فرض اعلام می‌کند، طبق توضیح خود تپسل اختیاری است و در manifest با `tools:node="remove"` حذف شده؛ بنابراین در اندروید ۱۲ به بالا شناسه تبلیغاتی در دسترس SDK نیست (ممکن است نرخ پر شدن تبلیغ کمی کمتر شود).
+
+Ads (English): Tapsell Plus standard banner behind `AdsManager`/`AdsConfig`; on only while `AdsConfig.BANNER_ZONE_ID` is non-empty. The Tapsell SDK may collect the advertising ID and device/network information; the SDK-declared `AD_ID` permission is removed from the merged manifest.
 
 ## نکات انتشار
 - `applicationId` فعلاً `ir.tehranweather.test` است و **باید قبل از انتشار نهایی شود** (بعد از انتشار قابل تغییر نیست).
