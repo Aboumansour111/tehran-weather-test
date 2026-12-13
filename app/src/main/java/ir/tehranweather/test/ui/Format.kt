@@ -78,14 +78,17 @@ object UiText {
     const val SOIL_MOISTURE = "رطوبت خاک"
     const val AIR_QUALITY = "کیفیت هوا"
     const val AQI = "شاخص کیفیت هوا"
-    const val DUST = "گردوغبار"
     const val PM25 = "ذرات معلق ۲٫۵"
     const val PM10 = "ذرات معلق ۱۰"
     const val OZONE = "ازن"
     const val NO2 = "دی‌اکسید نیتروژن"
     const val SO2 = "دی‌اکسید گوگرد"
     const val CO = "مونوکسید کربن"
-    const val UG = "میکروگرم بر مترمکعب"
+    const val AIR_NO_DATA = "داده کیفیت هوا در دسترس نیست"
+    const val AIR_DOMINANT = "آلایندهٔ اصلی"
+    const val AIR_SUB_INDEX = "شاخص هر آلاینده"
+    const val AIR_MEASURED_AT = "زمان سنجش"
+    const val AIR_MEASURED_NOTE = "سنجش ایستگاه‌های پایش کیفیت هوا (شاخص لحظه‌ای)"
     const val NEXT_24H = "۲۴ ساعت آینده"
     const val DETAILS_LOADING = "در حال دریافت جزئیات…"
     const val DETAILS_ERROR = "دریافت جزئیات ممکن نشد. اتصال اینترنت را بررسی کنید."
@@ -127,12 +130,41 @@ object UiText {
         MENU, COLDEST_NOW, WARMEST_NOW, UPDATED_AT, MODEL_ESTIMATE_NOTE, RELOAD, EXTREMES_LOADING, EXTREMES_ERROR,
         EXTREMES_REFRESH_FAILED, STATION_WORD,
         DETAILS, MAP, LAYER_CLOUD, LAYER_PRECIP, LAYER_THUNDER, CLOUDS, CLOUD_LOW, CLOUD_MID, CLOUD_HIGH, THUNDER_RISK, UV, UV_MAX,
-        DEW_POINT, PRESSURE, GUSTS, FREEZING_LEVEL, SUNSHINE, EVAPORATION, SOIL_TEMP, SOIL_MOISTURE, AIR_QUALITY, AQI, DUST, PM25,
-        PM10, OZONE, NO2, SO2, CO, UG, NEXT_24H, DETAILS_LOADING, DETAILS_ERROR, NO_COORDS, MODEL_NOTE, MAP_HINT, RESET_ZOOM, NO_CLOUD,
+        DEW_POINT, PRESSURE, GUSTS, FREEZING_LEVEL, SUNSHINE, EVAPORATION, SOIL_TEMP, SOIL_MOISTURE, AIR_QUALITY, AQI, PM25,
+        PM10, OZONE, NO2, SO2, CO, NEXT_24H, DETAILS_LOADING, DETAILS_ERROR, NO_COORDS, MODEL_NOTE, MAP_HINT, RESET_ZOOM, NO_CLOUD,
         LEVEL_LOW, LEVEL_MID, LEVEL_HIGH, CLOUD_FULL, NO_PRECIP, NO_THUNDER,
         SEA, WAVE_HEIGHT, WAVE_PERIOD, SEA_TEMP, WAVE_MAX, ON_THIS_DAY, AVG_MAX, AVG_MIN, RECORD_HIGH, RECORD_LOW,
         TODAY_VS_AVG, WARMER, COLDER, SAME_AS_AVG, CHART_CAPTION, LEGEND_YEAR, LEGEND_RAIN, LEGEND_AVG, AQI_SHORT,
+        AIR_NO_DATA, AIR_DOMINANT, AIR_SUB_INDEX, AIR_MEASURED_AT, AIR_MEASURED_NOTE,
     )
+
+    /** Persian name of a pollutant code from the air-quality data. */
+    fun pollutant(code: String): String = when (code) {
+        "PM25" -> PM25
+        "PM10" -> PM10
+        "O3" -> OZONE
+        "NO2" -> NO2
+        "SO2" -> SO2
+        "CO" -> CO
+        else -> code
+    }
+
+    /** Where the air-quality number comes from: the city's own value or a labelled station mean. */
+    fun airBasis(a: ir.tehranweather.test.data.AirQuality): String = when (a.basis) {
+        ir.tehranweather.test.data.AirBasis.CITY -> "شاخص شهر " + a.placeFa.orEmpty()
+        ir.tehranweather.test.data.AirBasis.NEARBY_STATIONS ->
+            "میانگین " + Fmt.int(a.stationCount) + " ایستگاه سنجش نزدیک" + (a.radiusKm?.let { " (تا " + Fmt.int(it) + " کیلومتر)" } ?: "")
+        ir.tehranweather.test.data.AirBasis.PROVINCE_STATIONS ->
+            "میانگین نزدیک‌ترین ایستگاه‌های سنجش استان " + a.placeFa.orEmpty() + (a.radiusKm?.let { " (تا " + Fmt.int(it) + " کیلومتر)" } ?: "")
+    }
+
+    /** "1405/09/22 14:00" -> "۲۲ آذر، ساعت ۱۴:۰۰"; null when not in that form. */
+    fun airTime(observedAt: String?): String? {
+        val m = Regex("""(\d{4})/(\d{2})/(\d{2}) (\d{2}):(\d{2})""").matchEntire(observedAt ?: return null) ?: return null
+        val (_, mo, d, h, mi) = m.destructured
+        val month = ir.tehranweather.test.data.Jalali.monthName(mo.toInt())
+        return Fmt.int(d.toInt()) + " " + month + "، ساعت " + Digits.toPersian("$h:$mi")
+    }
 
     /** "در ۳ سال از ۱۰ سال بارش داشته". */
     fun wetYears(wet: Int, total: Int): String = "در " + Fmt.int(wet) + " سال از " + Fmt.int(total) + " سال بارش داشته"
@@ -223,8 +255,6 @@ object Fmt {
     fun hpa(v: Double?): String = if (v == null) "–" else Digits.toPersian(v.roundToInt().toString()) + " هکتوپاسکال"
 
     fun meters(v: Double?): String = if (v == null) "–" else Digits.toPersian(v.roundToInt().toString()) + " متر"
-
-    fun ug(v: Double?): String = if (v == null) "–" else Digits.toPersian(v.roundToInt().toString())
 
     /** Sunshine seconds → "۹ ساعت و ۵ دقیقه". */
     fun duration(seconds: Double?): String {

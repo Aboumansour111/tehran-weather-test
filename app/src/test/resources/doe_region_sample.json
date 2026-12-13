@@ -1,0 +1,7 @@
+{"Data":[
+        {"StateName_Fa":"البرز","Region_Fa":"کرج","StateName_En":"Alborz","Region_En":"Karaj","Pollutant":"PM 2.5",
+         "Date_Shamsi":"1405/07/11 07:00:00","AQI":81,"CO":39,"O3":29,"NO2":68,"SO2":39,"PM2_5":81,"PM10":63},
+        {"StateName_Fa":"خوزستان","Region_Fa":"اهواز","StateName_En":"Khouzestan","Region_En":"Ahvaz","Pollutant":"PM 10",
+         "Date_Shamsi":"1405/07/11 07:00:00","AQI":213,"PM2_5":118,"PM10":213},
+        {"StateName_Fa":"تهران","Region_Fa":"تهران","StateName_En":"Tehran","Region_En":"Tehran","Pollutant":"PM 2.5",
+         "Date_Shamsi":"1405/07/11 07:00:00","AQI":88}]}

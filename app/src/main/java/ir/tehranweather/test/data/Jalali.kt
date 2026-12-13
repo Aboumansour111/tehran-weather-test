@@ -15,6 +15,9 @@ object Jalali {
         Calendar.FRIDAY to "جمعه",
     )
 
+    /** 1 -> "فروردین" … 12 -> "اسفند"; empty for anything else. */
+    fun monthName(jm: Int): String = MONTHS.getOrElse(jm - 1) { "" }
+
     fun fromGregorian(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
         val gdm = intArrayOf(0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
         val gy2 = if (gm > 2) gy + 1 else gy

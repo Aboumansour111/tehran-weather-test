@@ -376,7 +376,7 @@ private fun Hero(state: WeatherUiState, sky: Sky, day: Boolean) {
                         todayModel?.precipProbability?.let { UiText.CHANCE + " " + Fmt.percent(it) },
                     ).joinToString(" · ")
                     Text(line, color = p.ink, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
-                    state.details.details?.takeIf { it.stationId == state.station?.id }?.air?.usAqi?.let { aqi ->
+                    state.details.details?.takeIf { it.stationId == state.station?.id }?.air?.aqi?.let { aqi ->
                         val band = ir.tehranweather.test.data.AqiBand.of(aqi)
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
                             Box(Modifier.size(8.dp).clip(CircleShape).background(aqiColor(band)))

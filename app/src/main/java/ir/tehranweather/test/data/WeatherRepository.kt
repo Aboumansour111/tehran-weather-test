@@ -4,8 +4,14 @@ import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.FormBody
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -32,7 +38,12 @@ class WeatherRepository(private val context: Context) {
         .callTimeout(25, TimeUnit.SECONDS)
         .build()
 
+    /** The air-quality network keeps an ASP.NET session in cookies; only its requests carry them. */
+    private val doeClient = client.newBuilder().cookieJar(DoeCookieJar()).build()
+    private val doeLock = Mutex()
+
     private val cacheDir = File(context.filesDir, "weather").apply { mkdirs() }
+    private val doeFile = File(cacheDir, "doe_air.json")
     private val stationsFile = File(cacheDir, "stations.json")
 
     private val extremesFile = File(cacheDir, "extremes.json")
@@ -125,7 +136,7 @@ class WeatherRepository(private val context: Context) {
         val lon = station.lon ?: return@coroutineScope null
         val now = System.currentTimeMillis()
         val fc = async(Dispatchers.IO) { get(DetailsParser.forecastUrl(lat, lon), irimo = false)?.let { DetailsParser.parseForecast(it, station.id, now) } }
-        val air = async(Dispatchers.IO) { get(DetailsParser.airUrl(lat, lon), irimo = false)?.let { DetailsParser.parseAir(it) } }
+        val air = async(Dispatchers.IO) { doeNational()?.let { DoeAir.resolve(it, station.nameFa, station.province, lat, lon) } }
         val sea = async(Dispatchers.IO) { get(SeaAndHistory.marineUrl(lat, lon), irimo = false)?.let { SeaAndHistory.parseMarine(it) } }
         val today = todayIso()
         // The past does not change: reuse a saved history of the same calendar day instead of asking again.
@@ -140,6 +151,51 @@ class WeatherRepository(private val context: Context) {
 
     suspend fun loadDetailsCache(stationId: String): StationDetails? = withContext(Dispatchers.IO) {
         runCatching { detailsFile(stationId).takeIf { it.exists() }?.let { DetailsParser.decode(it.readText()) } }.getOrNull()
+    }
+
+    /**
+     * The national air-quality answer (stations + city rows, "now" index), shared by every station:
+     * reused for [DoeAir.CACHE_TTL_MS]; when the network is unreachable a saved answer up to [DoeAir.STALE_MAX_MS] old is used.
+     */
+    private suspend fun doeNational(): DoeNational? = doeLock.withLock {
+        withContext(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val saved = runCatching { doeFile.takeIf { it.exists() }?.let { DoeAir.decode(it.readText()) } }.getOrNull()
+            if (saved != null && DoeAir.isFresh(saved, now)) return@withContext saved
+            // The map call also opens the session the city-table call needs.
+            val map = doeGet(DoeAir.MAP_URL)?.let { DoeAir.parseMap(it) }
+            val date = DoeAir.requestDate(map?.first, now)
+            var cities = doeRegions(date)
+            if (cities.isNullOrEmpty()) DoeAir.previousHour(date)?.let { prev -> doeRegions(prev)?.takeIf { it.isNotEmpty() }?.let { cities = it } }
+            val stations = map?.second.orEmpty()
+            val fresh = if (stations.isEmpty() && cities.isNullOrEmpty()) null
+            else DoeNational(fetchedAtMillis = now, time = map?.first ?: cities?.firstNotNullOfOrNull { it.time }, stations = stations, cities = cities.orEmpty())
+            if (fresh != null) {
+                writeAtomic(doeFile, DoeAir.encode(fresh))
+                fresh
+            } else {
+                saved?.takeIf { DoeAir.isUsableStale(it, now) }
+            }
+        }
+    }
+
+    private fun doeRegions(date: String): List<DoeCity>? {
+        val form = FormBody.Builder().add("Date", date).add("type", DoeAir.INDEX_TYPE).build()
+        return doeCall(Request.Builder().url(DoeAir.REGION_URL).post(form))?.let { DoeAir.parseRegions(it) }
+    }
+
+    private fun doeGet(url: String): String? = doeCall(Request.Builder().url(url))
+
+    private fun doeCall(b: Request.Builder): String? = try {
+        b.header("Accept", "application/json, text/javascript, */*; q=0.01")
+            .header("X-Requested-With", "XMLHttpRequest")
+            .header("Referer", "https://aqms.doe.ir/")
+            .header("Accept-Language", ACCEPT_LANGUAGE)
+        doeClient.newCall(b.build()).execute().use { r ->
+            if (!r.isSuccessful) null else r.body?.string()?.takeIf { it.isNotBlank() }
+        }
+    } catch (_: Exception) {
+        null
     }
 
     private fun get(url: String, irimo: Boolean): String? = try {
@@ -166,4 +222,27 @@ class WeatherRepository(private val context: Context) {
     private fun todayIso(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         .apply { timeZone = TimeZone.getTimeZone("Asia/Tehran") }
         .format(Date())
+}
+
+/** In-memory cookies for the air-quality network; always announces cookie support so ASP.NET skips its detection redirect. */
+private class DoeCookieJar : CookieJar {
+    private val store = HashMap<String, MutableList<Cookie>>()
+
+    @Synchronized
+    override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+        val list = store.getOrPut(url.host) { mutableListOf() }
+        cookies.forEach { c -> list.removeAll { it.name == c.name && it.path == c.path }; list += c }
+    }
+
+    @Synchronized
+    override fun loadForRequest(url: HttpUrl): List<Cookie> {
+        val now = System.currentTimeMillis()
+        val list = store[url.host].orEmpty().filter { it.expiresAt > now && it.matches(url) }
+        if (list.any { it.name == AUTO_DETECT }) return list
+        return list + Cookie.Builder().name(AUTO_DETECT).value("1").domain(url.host).path("/").build()
+    }
+
+    private companion object {
+        const val AUTO_DETECT = "AspxAutoDetectCookieSupport"
+    }
 }

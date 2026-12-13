@@ -38,13 +38,7 @@ class DetailsAndMapTest {
         assertTrue(u.contains("latitude=35.6892&longitude=51.3890"))
     }
 
-    @Test fun airUrlUsesAirQualityService() {
-        val u = DetailsParser.airUrl(35.6892, 51.389)
-        assertTrue(u.startsWith("https://air-quality-api."))
-        listOf("us_aqi", "pm2_5", "pm10", "dust", "ozone").forEach { assertTrue(it, u.contains(it)) }
-    }
-
-    /** details_forecast_sample.json / air_quality_sample.json: real answers for Tehran, captured 2026-12-10. */
+    /** details_forecast_sample.json: real answer for Tehran, captured 2026-12-10. */
     @Test fun parsesRealForecastSample() {
         val d = DetailsParser.parseForecast(res("details_forecast_sample.json"), "40754", 5L)!!
         assertEquals("40754", d.stationId)
@@ -56,22 +50,14 @@ class DetailsAndMapTest {
         assertTrue(d.hours.first().time.contains("T"))
     }
 
-    @Test fun parsesRealAirSample() {
-        val a = DetailsParser.parseAir(res("air_quality_sample.json"))!!
-        assertNotNull(a.usAqi)
-        assertNotNull(a.pm25)
-    }
-
     @Test fun badBodiesGiveNull() {
         assertNull(DetailsParser.parseForecast("not json", "1", 0))
         assertNull(DetailsParser.parseForecast("{\"error\":true,\"reason\":\"x\"}", "1", 0))
-        assertNull(DetailsParser.parseAir("{}"))
-        assertNull(DetailsParser.parseAir("{\"current\":{}}"))
     }
 
     @Test fun combineKeepsWhateverArrived() {
         val f = StationDetails("1", 1L, cloudCover = 40)
-        val a = AirQuality(usAqi = 120)
+        val a = AirQuality(aqi = 120)
         assertEquals(a, DetailsParser.combine(f, a, "1", 2L)!!.air)
         assertEquals(40, DetailsParser.combine(f, null, "1", 2L)!!.cloudCover)
         val onlyAir = DetailsParser.combine(null, a, "1", 2L)!!
@@ -88,7 +74,7 @@ class DetailsAndMapTest {
     }
 
     @Test fun detailsRoundTrip() {
-        val d = StationDetails("9", 3L, cape = 1200.0, air = AirQuality(pm10 = 66.0))
+        val d = StationDetails("9", 3L, cape = 1200.0, air = AirQuality(aqi = 66))
         assertEquals(d, DetailsParser.decode(DetailsParser.encode(d)))
         assertNull(DetailsParser.decode("garbage"))
     }

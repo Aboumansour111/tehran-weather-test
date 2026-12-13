@@ -63,16 +63,19 @@ fun layerColor(p: Orsi, layer: MapLayer, level: Int): Color {
     return scale[level.coerceIn(0, 3)]
 }
 
-/** AQI band colours (US scale). */
+/** AQI band colours: the standard US-EPA bands, as the national air-quality network shows them. */
 fun aqiColor(b: AqiBand?): Color = when (b) {
-    AqiBand.GOOD -> Color(0xFF6DBE5A)
-    AqiBand.MODERATE -> Color(0xFFE6C34A)
-    AqiBand.SENSITIVE -> Color(0xFFE8925A)
-    AqiBand.UNHEALTHY -> Color(0xFFD9534F)
-    AqiBand.VERY_UNHEALTHY -> Color(0xFF8E4EA8)
-    AqiBand.HAZARDOUS -> Color(0xFF7A2633)
+    AqiBand.GOOD -> Color(0xFF00E400)
+    AqiBand.MODERATE -> Color(0xFFFFFF00)
+    AqiBand.SENSITIVE -> Color(0xFFFF7E00)
+    AqiBand.UNHEALTHY -> Color(0xFFFF0000)
+    AqiBand.VERY_UNHEALTHY -> Color(0xFF8F3F97)
+    AqiBand.HAZARDOUS -> Color(0xFF7E0023)
     null -> Color.Gray
 }
+
+/** Readable text on an AQI colour (dark on green and yellow). */
+fun aqiInk(b: AqiBand?): Color = if (b == AqiBand.GOOD || b == AqiBand.MODERATE) Color(0xFF1B1B1B) else Color.White
 
 @Composable
 fun DetailsScreen(state: WeatherUiState, onBack: () -> Unit, onReload: () -> Unit) {
@@ -109,7 +112,7 @@ fun DetailsScreen(state: WeatherUiState, onBack: () -> Unit, onReload: () -> Uni
                         if (ui.error && !ui.loading) item(key = "stale") { Notice(UiText.EXTREMES_REFRESH_FAILED, onReload) }
                         item(key = "sky") { SkyCard(d) }
                         if (d.hours.isNotEmpty()) item(key = "strip") { HoursCard(d.hours) }
-                        d.air?.let { a -> item(key = "air") { AirCard(a) } }
+                        item(key = "air") { AirCard(d.air) }
                         d.marine?.let { m -> item(key = "sea") { SeaCard(m) } }
                         d.history?.let { h -> item(key = "history") { HistoryCard(h, state.snapshot?.todayMaxC ?: state.snapshot?.daily?.firstOrNull()?.maxC) } }
                         item(key = "tiles") { DetailTiles(d) }
@@ -239,34 +242,62 @@ fun LegendChip(c: Color, label: String) {
 }
 
 @Composable
-private fun AirCard(a: ir.tehranweather.test.data.AirQuality) {
+private fun AirCard(a: ir.tehranweather.test.data.AirQuality?) {
     val p = LocalOrsi.current
-    val band = AqiBand.of(a.usAqi)
     OrsiCard(Modifier.padding(horizontal = 12.dp)) {
         SectionTitle(UiText.AIR_QUALITY)
+        val aqi = a?.aqi
+        if (a == null || aqi == null) {
+            Text(UiText.AIR_NO_DATA, color = p.inkDim, style = MaterialTheme.typography.bodyMedium)
+        } else {
+            AirBody(a, aqi)
+        }
+    }
+}
+
+@Composable
+private fun AirBody(a: ir.tehranweather.test.data.AirQuality, aqi: Int) {
+    val p = LocalOrsi.current
+    Column(Modifier.fillMaxWidth()) {
+        val band = AqiBand.of(aqi)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(64.dp).clip(CircleShape).background(aqiColor(band)), contentAlignment = Alignment.Center) {
-                Text(a.usAqi?.let { Fmt.int(it) } ?: "–", color = Color.White, fontFamily = Display, fontSize = 26.sp)
+                Text(Fmt.int(aqi), color = aqiInk(band), fontFamily = Display, fontSize = 26.sp)
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(UiText.AQI, color = p.inkDim, style = MaterialTheme.typography.labelSmall)
                 Text(band?.label ?: "–", color = p.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(UiText.airBasis(a), color = p.inkDim, style = MaterialTheme.typography.labelSmall)
             }
         }
         Spacer(Modifier.height(10.dp))
-        val rows = listOf(
-            UiText.PM25 to a.pm25, UiText.PM10 to a.pm10, UiText.DUST to a.dust,
-            UiText.OZONE to a.ozone, UiText.NO2 to a.no2, UiText.SO2 to a.so2, UiText.CO to a.co,
-        ).filter { it.second != null }
-        rows.forEachIndexed { i, (label, v) ->
+        val info = listOfNotNull(
+            a.dominant.takeIf { it.isNotEmpty() }?.let { UiText.AIR_DOMINANT to it.joinToString("، ") { c -> UiText.pollutant(c) } },
+            UiText.airTime(a.observedAt)?.let { UiText.AIR_MEASURED_AT to it },
+        )
+        info.forEachIndexed { i, (label, v) ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(p.hairline))
             Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(label, color = p.ink, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Text(Fmt.ug(v), color = p.ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                Text(v, color = p.ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
             }
         }
-        if (rows.isNotEmpty()) Text(UiText.UG, color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
+        if (a.subIndices.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Text(UiText.AIR_SUB_INDEX, color = p.inkDim, style = MaterialTheme.typography.labelSmall)
+            a.subIndices.forEach { s ->
+                val b = AqiBand.of(s.index)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(p.hairline))
+                Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(aqiColor(b)))
+                    Spacer(Modifier.width(8.dp))
+                    Text(UiText.pollutant(s.code), color = p.ink, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(Fmt.int(s.index), color = p.ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Text(UiText.AIR_MEASURED_NOTE, color = p.inkFaint, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
     }
 }
 

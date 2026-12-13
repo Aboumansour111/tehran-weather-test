@@ -6,3 +6,9 @@
 - `open_meteo_sample.json`: older external-model response (current + daily).
 - `open_meteo_full_sample.json`: external-model response of the app's current URL (current, 48 hourly, 7 daily, sunrise/sunset) for 35.693,51.309.
 - `open_meteo_precip_sample.json`: external-model response of the 0.5.0 URL (adds hourly precipitation, daily precipitation_sum and snowfall_sum) for Rasht 37.2808,49.5832, captured 2026-12-10.
+
+## Air quality (0.8.6)
+The national air-quality network (`aqms.doe.ir`) answers only from Iranian networks, so CI cannot capture live answers.
+These two files are the fixtures of the open-source client ZethRise/AirCheck (MIT, `app/src/test/java/com/aircheck/data/ParsersTest.kt`), copied unchanged:
+- `doe_map_sample.json`: `GET https://aqms.doe.ir/Home/LoadAQIMap?id=2` ("now" index): `{"T": time, "D": [{t: lat, n: lon, V: active, S: station, R: "province - city", P: pollutant, A: AQI}]}`.
+- `doe_region_sample.json`: `POST https://aqms.doe.ir/Home/GetAQIDataByRegion/` with `Date=1405/07/11 07:00&type=2`: `{"Data": [{StateName_Fa, Region_Fa, Pollutant, Date_Shamsi, AQI, CO, O3, NO2, SO2, PM2_5, PM10}]}` (pollutant values are sub-indices).

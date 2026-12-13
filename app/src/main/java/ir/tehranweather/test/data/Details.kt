@@ -26,19 +26,34 @@ data class DetailHour(
     val hour: Int get() = time.substringAfter('T').substringBefore(':').toIntOrNull() ?: 0
 }
 
-/** Air quality at the station's coordinates (model). Concentrations in µg/m³. */
+/** How the air-quality number was chosen for a weather station. */
+@Serializable
+enum class AirBasis {
+    /** The city's own published value. */
+    CITY,
+    /** Mean of the nearest monitoring stations (within a short radius). */
+    NEARBY_STATIONS,
+    /** Mean of the nearest monitoring stations of the same province. */
+    PROVINCE_STATIONS,
+}
+
+/**
+ * Measured air quality from the national monitoring network ("now" index, US-EPA scale).
+ * [subIndices] are each pollutant's own index, not concentrations.
+ */
 @Serializable
 data class AirQuality(
-    val usAqi: Int? = null,
-    val europeanAqi: Int? = null,
-    val pm25: Double? = null,
-    val pm10: Double? = null,
-    val dust: Double? = null,
-    val ozone: Double? = null,
-    val no2: Double? = null,
-    val so2: Double? = null,
-    val co: Double? = null,
-    val aod: Double? = null,
+    val aqi: Int? = null,
+    /** Pollutant codes (see [DoeAir.POLLUTANTS]) that set the index. */
+    val dominant: List<String> = emptyList(),
+    val subIndices: List<PollutantIndex> = emptyList(),
+    /** "1405/07/11 05:00" (Jalali, Tehran time, ASCII digits). */
+    val observedAt: String? = null,
+    val basis: AirBasis = AirBasis.CITY,
+    /** City name for [AirBasis.CITY], province name for [AirBasis.PROVINCE_STATIONS]. */
+    val placeFa: String? = null,
+    val stationCount: Int = 0,
+    val radiusKm: Int? = null,
 )
 
 /** Everything the "more details" screen shows for one station; also its offline cache. */
@@ -131,7 +146,7 @@ enum class UvBand(val label: String) {
     }
 }
 
-/** Requests and parsing for the details screen (external model + its air-quality service). */
+/** Requests and parsing for the details screen (external model; air quality comes from [DoeAir]). */
 object DetailsParser {
     const val CACHE_TTL_MS = 30L * 60 * 1000
     private val json = Json { ignoreUnknownKeys = true }
@@ -147,11 +162,6 @@ object DetailsParser {
             "&hourly=cloud_cover,precipitation_probability,precipitation,cape,weather_code,uv_index" +
             "&daily=uv_index_max,sunshine_duration,et0_fao_evapotranspiration" +
             "&forecast_days=1&forecast_hours=24&timezone=Asia%2FTehran"
-
-    fun airUrl(lat: Double, lon: Double): String =
-        "https://air-quality-api.open-meteo.com/v1/air-quality?" + coords(lat, lon) +
-            "&current=us_aqi,european_aqi,pm2_5,pm10,dust,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,aerosol_optical_depth" +
-            "&timezone=Asia%2FTehran"
 
     /** Null when the body is not a usable forecast. */
     fun parseForecast(body: String, stationId: String, nowMillis: Long): StationDetails? {
@@ -197,25 +207,6 @@ object DetailsParser {
         )
     }
 
-    fun parseAir(body: String): AirQuality? {
-        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return null
-        if (root["error"] != null) return null
-        val c = root["current"] as? JsonObject ?: return null
-        val a = AirQuality(
-            usAqi = c.dbl("us_aqi")?.toInt(),
-            europeanAqi = c.dbl("european_aqi")?.toInt(),
-            pm25 = c.dbl("pm2_5"),
-            pm10 = c.dbl("pm10"),
-            dust = c.dbl("dust"),
-            ozone = c.dbl("ozone"),
-            no2 = c.dbl("nitrogen_dioxide"),
-            so2 = c.dbl("sulphur_dioxide"),
-            co = c.dbl("carbon_monoxide"),
-            aod = c.dbl("aerosol_optical_depth"),
-        )
-        return if (a == AirQuality()) null else a
-    }
-
     /** Joins the two answers; either may be missing. Null when both failed. */
     fun combine(forecast: StationDetails?, air: AirQuality?, stationId: String, nowMillis: Long): StationDetails? = when {
         forecast != null -> forecast.copy(air = air)
@@ -232,7 +223,9 @@ object DetailsParser {
 
     fun encode(d: StationDetails): String = json.encodeToString(StationDetails.serializer(), d)
 
+    /** A cache written before 0.8.6 holds the old air-quality shape; it decodes with no index and is dropped. */
     fun decode(s: String): StationDetails? = runCatching { json.decodeFromString(StationDetails.serializer(), s) }.getOrNull()
+        ?.let { d -> if (d.air != null && d.air.aqi == null) d.copy(air = null) else d }
 
     private fun JsonObject.num(key: String, i: Int): Double? =
         (this[key] as? JsonArray)?.let { if (i < it.size) it[i].d() else null }
