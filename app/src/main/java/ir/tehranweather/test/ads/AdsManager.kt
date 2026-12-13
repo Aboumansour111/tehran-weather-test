@@ -3,29 +3,40 @@ package ir.tehranweather.test.ads
 import android.app.Activity
 import android.view.ViewGroup
 
-/** Where an ad may appear. Each placement maps to a zone id of the ad network later (e.g. Tapsell). */
+/** Where an ad may appear. Both placements currently use the single standard-banner zone [AdsConfig.BANNER_ZONE_ID]. */
 enum class AdPlacement { HOME_BOTTOM, STATION_LIST }
 
 /**
- * Ad network abstraction. No SDK is included yet; [NoOpAdsManager] is used.
- * To plug in Tapsell later (as in Harf-be-Harf): implement this interface with the Tapsell Plus SDK,
- * set [AdsConfig.ENABLED] = true and provide the implementation in [AdsConfig.manager].
+ * Ad network abstraction. [TapsellAdsManager] (Tapsell Plus) is used when [AdsConfig.ENABLED];
+ * otherwise [NoOpAdsManager], and the SDK is never touched.
  */
 interface AdsManager {
     fun initialize(activity: Activity) {}
 
-    /** Shows a banner for [placement] inside [container]; return false if nothing was shown. */
-    fun showBanner(placement: AdPlacement, container: ViewGroup): Boolean
+    /**
+     * Requests a banner for [placement] and shows it inside [container]. Never blocks; [onResult] is called
+     * on the main thread with true once a banner is on screen, or false on failure / no-fill (slot collapses).
+     */
+    fun showBanner(placement: AdPlacement, container: ViewGroup, onResult: (Boolean) -> Unit)
 
-    fun destroyBanner(placement: AdPlacement) {}
+    /** Releases the banner shown in [container] for [placement] (no-op if another slot has taken it over since). */
+    fun destroyBanner(placement: AdPlacement, container: ViewGroup) {}
 }
 
 object NoOpAdsManager : AdsManager {
-    override fun showBanner(placement: AdPlacement, container: ViewGroup): Boolean = false
+    override fun showBanner(placement: AdPlacement, container: ViewGroup, onResult: (Boolean) -> Unit) = onResult(false)
 }
 
-/** Single switch for every ad slot in the app. While false, slots take zero height. */
+/** Single switch for every ad slot in the app. While [ENABLED] is false, slots take zero height and the SDK is not initialized. */
 object AdsConfig {
-    const val ENABLED = false
-    val manager: AdsManager = NoOpAdsManager
+    /** Tapsell app key (app.tapsell.ir, classic Tapsell/TapsellPlus key). It ships inside the APK by design. */
+    const val TAPSELL_APP_KEY = "otecbtmnooodhqphgpglkoeldlobbjnlmskaecaneppjacltmaomtctgcdioldpdonbimh"
+
+    /** Tapsell standard-banner zone id. Empty = ads fully off (NoOp, zero height, SDK never initialized). */
+    const val BANNER_ZONE_ID = ""
+
+    /** Ads are on exactly when a banner zone id is set. */
+    const val ENABLED = BANNER_ZONE_ID != ""
+
+    val manager: AdsManager by lazy { if (ENABLED) TapsellAdsManager(TAPSELL_APP_KEY, BANNER_ZONE_ID) else NoOpAdsManager }
 }
