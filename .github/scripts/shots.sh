@@ -4,7 +4,8 @@ set -u
 mkdir -p shots
 PKG=ir.orsi.weather
 ACT=$PKG/ir.tehranweather.test.MainActivity  # applicationId differs from the Kotlin namespace
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+APK=${APK:-app/build/outputs/apk/debug/app-debug.apk}
+adb install -r "$APK"
 adb shell settings put system font_scale 1.0
 
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1; }
@@ -55,5 +56,16 @@ for theme in day night; do
   adb shell input swipe 540 500 540 2000 300; adb shell input swipe 540 500 540 2000 300; adb shell input swipe 540 500 540 2000 300; sleep 1
   tap "ایستگاه‌ها" && sleep 3 && shot "${theme}_stations"
   tap "تهران" && sleep 2 && shot "${theme}_stations_open"
+done
+
+# Drawer screens (also the R8 smoke test for the release APK: every screen is opened once).
+adb shell am force-stop $PKG
+adb shell am start -n $ACT --es orsi_theme day
+sleep 15
+for pair in "coldest|سردترین ایستگاه کشور در حال حاضر" "warmest|گرم‌ترین ایستگاه کشور در حال حاضر" "details|جزئیات بیشتر" "map|نقشهٔ ابر، بارش و رعدوبرق" "about|درباره"; do
+  name=${pair%%|*}; item=${pair#*|}
+  tap "منو" && sleep 1
+  if tap "$item"; then sleep 12; shot "day_$name"; else echo "drawer item not found: $name"; fi
+  adb shell input keyevent KEYCODE_BACK; sleep 2
 done
 ls -l shots

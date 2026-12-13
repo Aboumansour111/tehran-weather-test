@@ -1,0 +1,86 @@
+name: Release APK (signed, R8)
+
+# Store build for Bazaar / Myket. Run manually; with release_tag it attaches orsi-<tag>-release.apk.
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to attach the release APK to (optional)
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Restore the fixed signing key (required)
+        env:
+          KS_B64: ${{ secrets.OROSI_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS_B64" ]; then echo "::error::OROSI_KEYSTORE_B64 missing; refusing to build an unsigned store APK"; exit 1; fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/orosi.p12"
+          echo "OROSI_KEYSTORE=$RUNNER_TEMP/orosi.p12" >> "$GITHUB_ENV"
+      - name: Unit tests and signed release build (R8 on)
+        env:
+          OROSI_KEYSTORE_PASSWORD: ${{ secrets.OROSI_KEYSTORE_PASSWORD }}
+        run: ./gradlew --no-daemon test assembleRelease
+      - name: Verify signature, size and mapping
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          BT=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
+          $BT/apksigner verify --print-certs "$APK" | head -3
+          $BT/aapt2 dump badging "$APK" | head -2
+          ls -l "$APK" app/build/outputs/mapping/release/mapping.txt
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: R8 smoke test on emulator (every screen, fails on any crash)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            adb logcat -c
+            APK=app/build/outputs/apk/release/app-release.apk bash .github/scripts/shots.sh
+            adb logcat -d > logcat.txt
+            if grep -n -A20 "FATAL EXCEPTION" logcat.txt; then echo "::error::release APK crashed"; exit 1; fi
+            echo "SMOKE OK: no crash in release APK"
+      - name: Attach release APK to release
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "orsi-${{ inputs.release_tag }}-release.apk"
+          gh release upload "${{ inputs.release_tag }}" "orsi-${{ inputs.release_tag }}-release.apk" -R "${{ github.repository }}" --clobber
+      - name: Push release screenshots to branch v0.5.0-screenshots
+        if: always()
+        run: |
+          [ -d shots ] || exit 0
+          cp logcat.txt shots/ 2>/dev/null || true
+          cd shots
+          git init -q -b v0.5.0-screenshots
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          git add . && git commit -qm "release screenshots ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" v0.5.0-screenshots
+      - name: Upload mapping (for crash reports)
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: r8-mapping
+          path: app/build/outputs/mapping/release/
