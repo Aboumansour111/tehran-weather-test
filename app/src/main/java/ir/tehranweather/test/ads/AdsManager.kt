@@ -33,7 +33,7 @@ object AdsConfig {
     const val TAPSELL_APP_KEY = "otecbtmnooodhqphgpglkoeldlobbjnlmskaecaneppjacltmaomtctgcdioldpdonbimh"
 
     /** Tapsell standard-banner zone id. Empty = ads fully off (NoOp, zero height, SDK never initialized). */
-    const val BANNER_ZONE_ID = ""
+    const val BANNER_ZONE_ID = "6b1e547712a52b386e5f0ef3"
 
     /** Ads are on exactly when a banner zone id is set. */
     const val ENABLED = BANNER_ZONE_ID != ""
