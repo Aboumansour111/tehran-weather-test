@@ -73,6 +73,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
+    // Tapsell Plus (standard banner only). Same SDK/version as Harf-be-Harf; resolved from Maven Central.
+    implementation(libs.tapsell.plus)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
 }
