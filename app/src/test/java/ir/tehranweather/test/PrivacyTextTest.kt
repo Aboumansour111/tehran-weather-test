@@ -29,6 +29,11 @@ class PrivacyTextTest {
         }
     }
 
+    @Test fun noChangesAndContactSection() {
+        assertTrue(PrivacyText.SECTIONS.none { it.first == "تغییرات و تماس" })
+        assertTrue(!online().contains("تغییرات و تماس"))
+    }
+
     @Test fun onlineUrlPointsToPagesFile() {
         assertTrue(PrivacyText.ONLINE_URL.endsWith("/privacy.html"))
     }
