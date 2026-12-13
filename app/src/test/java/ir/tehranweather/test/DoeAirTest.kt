@@ -180,6 +180,11 @@ class DoeAirTest {
         assertEquals(20, d.cloudCover)
     }
 
+    @Test fun aboutCreditsTheAirQualitySource() {
+        assertEquals("داده کیفیت هوا: سامانه پایش کیفی هوای کشور، سازمان حفاظت محیط زیست (aqms.doe.ir)", ir.tehranweather.test.ui.Credits.DATA_AIR)
+        assertTrue(File("src/main/java/ir/tehranweather/test/ui/AboutScreen.kt").readText().contains("Credits.DATA_AIR,"))
+    }
+
     @Test fun noOpenMeteoAirQualityCallsLeft() {
         val main = File("src/main")
         val hits = main.walkTopDown().filter { it.isFile && (it.name.endsWith(".kt") || it.name.endsWith(".xml")) }
