@@ -13,8 +13,8 @@ android {
         applicationId = "ir.orsi.weather" // namespace (Kotlin package) intentionally unchanged
         minSdk = 24
         targetSdk = 35
-        versionCode = 23
-        versionName = "0.9.1"
+        versionCode = 24
+        versionName = "0.9.2"
     }
 
     // One fixed signing key from CI secrets, so every new APK installs over the previous one.
