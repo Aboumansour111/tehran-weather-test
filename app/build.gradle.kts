@@ -36,8 +36,11 @@ android {
             if (orosiKeystore != null) signingConfig = signingConfigs.getByName("orosi")
         }
         release {
-            isMinifyEnabled = false
+            // Store build: R8 shrinking/obfuscation + resource shrinking, signed with the same fixed key as debug.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (orosiKeystore != null) signingConfig = signingConfigs.getByName("orosi")
         }
     }
     compileOptions {
