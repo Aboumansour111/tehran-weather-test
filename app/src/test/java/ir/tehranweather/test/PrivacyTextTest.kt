@@ -1,0 +1,35 @@
+package ir.tehranweather.test
+
+import ir.tehranweather.test.ui.PrivacyText
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class PrivacyTextTest {
+    private fun online(): String {
+        val f = listOf(File("../docs/privacy.html"), File("docs/privacy.html")).first { it.exists() }
+        return f.readText()
+    }
+
+    @Test fun mentionsTapsellAndDeviceAndNetworkData() {
+        val all = PrivacyText.SECTIONS.joinToString(" ") { it.second }
+        assertTrue(all.contains("تپسل"))
+        assertTrue(all.contains("اطلاعات فنی دستگاه"))
+        assertTrue(all.contains("شبکه"))
+        assertTrue(all.contains("AD_ID"))
+    }
+
+    @Test fun onlineCopyMatchesInAppText() {
+        val html = online()
+        assertTrue(html.contains(PrivacyText.UPDATED.substringAfter(": ")))
+        PrivacyText.SECTIONS.forEach { (h, t) ->
+            assertTrue("heading $h", html.contains(h))
+            val firstSentence = t.substringBefore(".")
+            assertTrue("text of $h", html.contains(firstSentence))
+        }
+    }
+
+    @Test fun onlineUrlPointsToPagesFile() {
+        assertTrue(PrivacyText.ONLINE_URL.endsWith("/privacy.html"))
+    }
+}

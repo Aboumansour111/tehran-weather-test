@@ -23,6 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -60,7 +63,29 @@ fun AboutScreen(onBack: () -> Unit) {
                     Text(it, color = p.ink, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
                 }
             }
+            Spacer(Modifier.height(16.dp))
+            PrivacyCard()
             Spacer(Modifier.height(24.dp).background(Color.Transparent))
+        }
+    }
+}
+
+@Composable
+private fun PrivacyCard() {
+    val p = LocalOrsi.current
+    val uri = LocalUriHandler.current
+    OrsiCard(Modifier.padding(horizontal = 16.dp)) {
+        Text(PrivacyText.TITLE, color = p.ink, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 4.dp))
+        Text(PrivacyText.UPDATED, color = p.inkDim, style = MaterialTheme.typography.bodySmall)
+        PrivacyText.SECTIONS.forEach { (heading, body) ->
+            Text(heading, color = p.ink, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+            Text(body, color = p.ink, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+        }
+        listOf(PrivacyText.ONLINE_LABEL to PrivacyText.ONLINE_URL, "سیاست حریم خصوصی تپسل" to PrivacyText.TAPSELL_POLICY_URL).forEach { (label, url) ->
+            Text(
+                label, color = p.ink, style = MaterialTheme.typography.bodyMedium, textDecoration = TextDecoration.Underline,
+                modifier = Modifier.padding(vertical = 8.dp).clickable { runCatching { uri.openUri(url) } },
+            )
         }
     }
 }
