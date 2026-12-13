@@ -196,4 +196,19 @@ class DoeAirTest {
             .filter { it.readText().contains("air-quality-api") }.map { it.name }.toList()
         assertEquals(emptyList<String>(), hits)
     }
+
+    /** 0.8.7: request shape matches ZethRise/AirCheck (DoeApi.kt + AppModule.kt), the client known to work in Iran. */
+    @Test fun clientMatchesAirCheck() {
+        assertEquals("https://aqms.doe.ir/Home/LoadAQIMap?id=2", DoeAir.MAP_URL)
+        assertEquals("https://aqms.doe.ir/Home/GetAQIDataByRegion/", DoeAir.REGION_URL)
+        assertEquals("2", DoeAir.INDEX_TYPE)
+        assertEquals("Orsi/0.8.7 (+https://github.com/Aboumansour111/tehran-weather-test)", DoeAir.userAgent("0.8.7"))
+        val repo = File("src/main/java/ir/tehranweather/test/data/WeatherRepository.kt").readText()
+        listOf("X-Requested-With", "Referer", "AspxAutoDetectCookieSupport").forEach { assertFalse(it, repo.contains(it)) }
+        assertTrue(repo.contains(".readTimeout(30, TimeUnit.SECONDS)"))
+        assertTrue(repo.contains("DoeAir.userAgent(BuildConfig.VERSION_NAME)"))
+        // AirCheck talks https only; no cleartext exception is needed.
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        assertFalse(manifest.contains("usesCleartextTraffic"))
+    }
 }

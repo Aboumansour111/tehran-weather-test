@@ -71,6 +71,9 @@ object DoeAir {
     const val REGION_URL = "https://aqms.doe.ir/Home/GetAQIDataByRegion/"
     const val INDEX_TYPE = "2"
 
+    /** The only header the air-quality requests carry, in AirCheck's form ("AirCheck/0.2 (+https://github.com/ZethRise/AirCheck)"). */
+    fun userAgent(versionName: String): String = "Orsi/$versionName (+https://github.com/Aboumansour111/tehran-weather-test)"
+
     /** The national answer is reused for 20 minutes (the network publishes hourly). */
     const val CACHE_TTL_MS = 20L * 60 * 1000
 

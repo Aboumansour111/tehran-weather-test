@@ -40,8 +40,18 @@ class WeatherRepository(private val context: Context) {
         .callTimeout(25, TimeUnit.SECONDS)
         .build()
 
-    /** The air-quality network keeps an ASP.NET session in cookies; only its requests carry them. */
-    private val doeClient = client.newBuilder().cookieJar(DoeCookieJar()).build()
+    /**
+     * Air-quality client configured exactly like ZethRise/AirCheck (AppModule.okHttp), which works on phones in Iran:
+     * 15 s connect, 30 s read, no overall call timeout, in-memory cookies, and only a User-Agent header of the form
+     * "App/version (+url)" on every request. (0.8.6 used the shared client: default "okhttp/x" agent, a 25 s call
+     * timeout, extra XHR headers and a forced cookie-detection cookie.)
+     */
+    private val doeClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .cookieJar(DoeCookieJar())
+        .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", DoeAir.userAgent(BuildConfig.VERSION_NAME)).build()) }
+        .build()
     private val doeLock = Mutex()
 
     private val cacheDir = File(context.filesDir, "weather").apply { mkdirs() }
@@ -223,10 +233,6 @@ class WeatherRepository(private val context: Context) {
     private fun doeGet(url: String): String? = doeCall(Request.Builder().url(url))
 
     private fun doeCall(b: Request.Builder): String? = try {
-        b.header("Accept", "application/json, text/javascript, */*; q=0.01")
-            .header("X-Requested-With", "XMLHttpRequest")
-            .header("Referer", "https://aqms.doe.ir/")
-            .header("Accept-Language", ACCEPT_LANGUAGE)
         doeClient.newCall(b.build()).execute().use { r ->
             if (!r.isSuccessful) null else r.body?.string()?.takeIf { it.isNotBlank() }
         }
@@ -260,7 +266,7 @@ class WeatherRepository(private val context: Context) {
         .format(Date())
 }
 
-/** In-memory cookies for the air-quality network; always announces cookie support so ASP.NET skips its detection redirect. */
+/** In-memory cookies for the air-quality network (same as AirCheck's MemoryCookieJar). */
 private class DoeCookieJar : CookieJar {
     private val store = HashMap<String, MutableList<Cookie>>()
 
@@ -271,14 +277,6 @@ private class DoeCookieJar : CookieJar {
     }
 
     @Synchronized
-    override fun loadForRequest(url: HttpUrl): List<Cookie> {
-        val now = System.currentTimeMillis()
-        val list = store[url.host].orEmpty().filter { it.expiresAt > now && it.matches(url) }
-        if (list.any { it.name == AUTO_DETECT }) return list
-        return list + Cookie.Builder().name(AUTO_DETECT).value("1").domain(url.host).path("/").build()
-    }
-
-    private companion object {
-        const val AUTO_DETECT = "AspxAutoDetectCookieSupport"
-    }
+    override fun loadForRequest(url: HttpUrl): List<Cookie> =
+        store[url.host].orEmpty().filter { it.expiresAt > System.currentTimeMillis() && it.matches(url) }
 }
