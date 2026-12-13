@@ -28,6 +28,7 @@ class WeatherRepository(private val context: Context) {
 
     private companion object {
         const val ACCEPT_LANGUAGE = "fa-IR,fa;q=0.9,en;q=0.8"
+        const val DOE_TAG = "OrsiDoe"
         const val STATIONS_MAX_AGE_MS = 7L * 24 * 3600 * 1000
         val json = Json { ignoreUnknownKeys = true }
     }
@@ -182,7 +183,13 @@ class WeatherRepository(private val context: Context) {
         val lon = station.lon ?: return@coroutineScope null
         val now = System.currentTimeMillis()
         val fc = async(Dispatchers.IO) { modelBody(lat, lon)?.let { runCatching { MetNo.parseDetails(it, station.id, now) }.getOrNull() } }
-        val air = async(Dispatchers.IO) { doeNational()?.let { DoeAir.resolve(it, station.nameFa, station.province, lat, lon) } }
+        val air = async(Dispatchers.IO) {
+            val f = doeNational()
+            val a = f.national?.let { DoeAir.resolve(it, station.nameFa, station.province, lat, lon) }
+            val why = if (a != null) null else f.error ?: "no city match"
+            if (why != null) Log.w(DOE_TAG, "air quality for ${station.id} (${station.nameFa}): $why")
+            a to why
+        }
         val sea = async(Dispatchers.IO) { get(SeaAndHistory.marineUrl(lat, lon), irimo = false)?.let { SeaAndHistory.parseMarine(it) } }
         val today = todayIso()
         // The past does not change: reuse a saved history of the same calendar day instead of asking again.
@@ -190,7 +197,8 @@ class WeatherRepository(private val context: Context) {
         val hist = async(Dispatchers.IO) {
             oldHistory ?: get(SeaAndHistory.historyUrl(lat, lon, today), irimo = false)?.let { SeaAndHistory.parseHistory(it, today) }
         }
-        val d = DetailsParser.combine(fc.await(), air.await(), station.id, now)?.copy(marine = sea.await(), history = hist.await())
+        val (airValue, airWhy) = air.await()
+        val d = DetailsParser.combine(fc.await(), airValue, station.id, now, airWhy)?.copy(marine = sea.await(), history = hist.await())
         if (d != null) withContext(Dispatchers.IO) { writeAtomic(detailsFile(station.id), DetailsParser.encode(d)) }
         d
     }
@@ -203,41 +211,60 @@ class WeatherRepository(private val context: Context) {
      * The national air-quality answer (stations + city rows, "now" index), shared by every station:
      * reused for [DoeAir.CACHE_TTL_MS]; when the network is unreachable a saved answer up to [DoeAir.STALE_MAX_MS] old is used.
      */
-    private suspend fun doeNational(): DoeNational? = doeLock.withLock {
+    private suspend fun doeNational(): DoeFetch = doeLock.withLock {
         withContext(Dispatchers.IO) {
             val now = System.currentTimeMillis()
             val saved = runCatching { doeFile.takeIf { it.exists() }?.let { DoeAir.decode(it.readText()) } }.getOrNull()
-            if (saved != null && DoeAir.isFresh(saved, now)) return@withContext saved
+            if (saved != null && DoeAir.isFresh(saved, now)) return@withContext DoeFetch(saved, null)
             // The map call also opens the session the city-table call needs.
-            val map = doeGet(DoeAir.MAP_URL)?.let { DoeAir.parseMap(it) }
+            val mapReply = doeGet(DoeAir.MAP_URL)
+            val map = mapReply.body?.let { DoeAir.parseMap(it) }
+            val mapErr = mapReply.error ?: if (map == null) DoeAir.parseReason(mapReply.body.orEmpty()) else null
             val date = DoeAir.requestDate(map?.first, now)
-            var cities = doeRegions(date)
-            if (cities.isNullOrEmpty()) DoeAir.previousHour(date)?.let { prev -> doeRegions(prev)?.takeIf { it.isNotEmpty() }?.let { cities = it } }
+            val regReply = doeRegions(date)
+            var cities = regReply.body?.let { DoeAir.parseRegions(it) }
+            var regErr = regReply.error ?: if (cities == null) DoeAir.parseReason(regReply.body.orEmpty()) else null
+            if (cities.isNullOrEmpty()) DoeAir.previousHour(date)?.let { prev ->
+                doeRegions(prev).body?.let { DoeAir.parseRegions(it) }?.takeIf { it.isNotEmpty() }?.let { cities = it; regErr = null }
+            }
             val stations = map?.second.orEmpty()
+            val error = DoeAir.joinReasons(mapErr ?: if (map != null && stations.isEmpty()) "0 stations" else null, regErr)
+            if (error != null) Log.w(DOE_TAG, "air-quality network: $error (request date $date)")
             val fresh = if (stations.isEmpty() && cities.isNullOrEmpty()) null
             else DoeNational(fetchedAtMillis = now, time = map?.first ?: cities?.firstNotNullOfOrNull { it.time }, stations = stations, cities = cities.orEmpty())
             if (fresh != null) {
                 writeAtomic(doeFile, DoeAir.encode(fresh))
-                fresh
+                DoeFetch(fresh, null)
             } else {
-                saved?.takeIf { DoeAir.isUsableStale(it, now) }
+                DoeFetch(saved?.takeIf { DoeAir.isUsableStale(it, now) }, error ?: "no data")
             }
         }
     }
 
-    private fun doeRegions(date: String): List<DoeCity>? {
+    /** The national answer (fresh, or a usable stale copy) and, when nothing fresh arrived, why. */
+    private data class DoeFetch(val national: DoeNational?, val error: String?)
+
+    /** One air-quality request: the body, or a short reason ("HTTP 403", "SSL: …", "timeout") for the card and the log. */
+    private data class DoeReply(val body: String?, val error: String?)
+
+    private fun doeRegions(date: String): DoeReply {
         val form = FormBody.Builder().add("Date", date).add("type", DoeAir.INDEX_TYPE).build()
-        return doeCall(Request.Builder().url(DoeAir.REGION_URL).post(form))?.let { DoeAir.parseRegions(it) }
+        return doeCall(Request.Builder().url(DoeAir.REGION_URL).post(form))
     }
 
-    private fun doeGet(url: String): String? = doeCall(Request.Builder().url(url))
+    private fun doeGet(url: String): DoeReply = doeCall(Request.Builder().url(url))
 
-    private fun doeCall(b: Request.Builder): String? = try {
+    private fun doeCall(b: Request.Builder): DoeReply = try {
         doeClient.newCall(b.build()).execute().use { r ->
-            if (!r.isSuccessful) null else r.body?.string()?.takeIf { it.isNotBlank() }
+            val body = r.body?.string()
+            when {
+                !r.isSuccessful -> DoeReply(null, "HTTP " + r.code)
+                body.isNullOrBlank() -> DoeReply(null, "empty")
+                else -> DoeReply(body, null)
+            }
         }
-    } catch (_: Exception) {
-        null
+    } catch (e: Exception) {
+        DoeReply(null, DoeAir.failureReason(e))
     }
 
     private fun get(url: String, irimo: Boolean): String? = try {

@@ -71,6 +71,24 @@ object DoeAir {
     const val REGION_URL = "https://aqms.doe.ir/Home/GetAQIDataByRegion/"
     const val INDEX_TYPE = "2"
 
+    // ---- diagnostics (shown in grey on the air card when nothing could be shown, and logged) --------
+
+    fun failureReason(e: Throwable): String = when (e) {
+        is java.net.SocketTimeoutException -> "timeout"
+        is java.net.UnknownHostException -> "DNS"
+        is java.net.ConnectException -> "connect"
+        is javax.net.ssl.SSLException -> "SSL" + (e.message?.trim()?.takeIf { it.isNotEmpty() }?.let { ": " + it.take(40) } ?: "")
+        is java.io.InterruptedIOException -> "timeout"
+        else -> "net: " + e.javaClass.simpleName.ifEmpty { "error" }
+    }
+
+    /** "parse: <first 30 characters>" for a body that is not the expected answer (an HTML block page, say). */
+    fun parseReason(body: String): String =
+        "parse: " + body.trimStart('\uFEFF').trim().replace(Regex("\\s+"), " ").take(30).ifEmpty { "empty" }
+
+    fun joinReasons(map: String?, city: String?): String? =
+        listOfNotNull(map?.let { "map: $it" }, city?.let { "city: $it" }).joinToString(" · ").ifEmpty { null }
+
     /** The only header the air-quality requests carry, in AirCheck's form ("AirCheck/0.2 (+https://github.com/ZethRise/AirCheck)"). */
     fun userAgent(versionName: String): String = "Orsi/$versionName (+https://github.com/Aboumansour111/tehran-weather-test)"
 

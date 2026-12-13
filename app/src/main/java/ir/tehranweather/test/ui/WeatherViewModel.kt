@@ -173,7 +173,7 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
             val shown = _state.value.details.details?.takeIf { it.stationId == st.id }
             val cached = shown ?: repo.loadDetailsCache(st.id)
             _state.update { it.copy(details = DetailsUi(details = cached)) }
-            if (!force && cached != null && DetailsParser.isFresh(cached.fetchedAtMillis, System.currentTimeMillis())) return@launch
+            if (!force && cached != null && DetailsParser.isFresh(cached, System.currentTimeMillis())) return@launch
             _state.update { it.copy(details = it.details.copy(loading = true, error = false)) }
             val d = repo.fetchDetails(st)
             _state.update { s ->

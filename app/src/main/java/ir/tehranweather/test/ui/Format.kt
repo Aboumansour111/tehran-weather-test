@@ -86,6 +86,7 @@ object UiText {
     const val SO2 = "دی‌اکسید گوگرد"
     const val CO = "مونوکسید کربن"
     const val AIR_NO_DATA = "داده کیفیت هوا در دسترس نیست"
+    const val AIR_REASON = "علت"
     const val AIR_DOMINANT = "آلایندهٔ اصلی"
     const val AIR_SUB_INDEX = "شاخص هر آلاینده"
     const val AIR_MEASURED_AT = "زمان سنجش"
@@ -136,7 +137,7 @@ object UiText {
         LEVEL_LOW, LEVEL_MID, LEVEL_HIGH, CLOUD_FULL, NO_PRECIP, NO_THUNDER,
         SEA, WAVE_HEIGHT, WAVE_PERIOD, SEA_TEMP, WAVE_MAX, ON_THIS_DAY, AVG_MAX, AVG_MIN, RECORD_HIGH, RECORD_LOW,
         TODAY_VS_AVG, WARMER, COLDER, SAME_AS_AVG, CHART_CAPTION, LEGEND_YEAR, LEGEND_RAIN, LEGEND_AVG, AQI_SHORT,
-        AIR_NO_DATA, AIR_DOMINANT, AIR_SUB_INDEX, AIR_MEASURED_AT, AIR_MEASURED_NOTE,
+        AIR_NO_DATA, AIR_REASON, AIR_DOMINANT, AIR_SUB_INDEX, AIR_MEASURED_AT, AIR_MEASURED_NOTE,
     )
 
     /** Persian name of a pollutant code from the air-quality data. */

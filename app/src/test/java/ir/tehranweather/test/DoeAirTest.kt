@@ -211,4 +211,35 @@ class DoeAirTest {
         val manifest = File("src/main/AndroidManifest.xml").readText()
         assertFalse(manifest.contains("usesCleartextTraffic"))
     }
+
+    /** 0.8.7: when nothing can be shown, the card gets a short reason the user can report. */
+    @Test fun failureReasons() {
+        assertEquals("timeout", DoeAir.failureReason(java.net.SocketTimeoutException("read timed out")))
+        assertEquals("DNS", DoeAir.failureReason(java.net.UnknownHostException("aqms.doe.ir")))
+        assertEquals("connect", DoeAir.failureReason(java.net.ConnectException("refused")))
+        assertEquals("SSL: Chain validation failed", DoeAir.failureReason(javax.net.ssl.SSLHandshakeException("Chain validation failed")))
+        assertEquals("SSL", DoeAir.failureReason(javax.net.ssl.SSLException(null as String?)))
+        assertEquals("timeout", DoeAir.failureReason(java.io.InterruptedIOException("timeout")))
+        assertEquals("net: EOFException", DoeAir.failureReason(java.io.EOFException()))
+        assertEquals("parse: <html> <head><title>403 Forbid", DoeAir.parseReason("<html>\n <head><title>403 Forbidden</title></head></html>"))
+        assertEquals("parse: empty", DoeAir.parseReason("  "))
+        assertEquals("map: HTTP 403 · city: timeout", DoeAir.joinReasons("HTTP 403", "timeout"))
+        assertEquals("city: parse: x", DoeAir.joinReasons(null, "parse: x"))
+        assertNull(DoeAir.joinReasons(null, null))
+    }
+
+    @Test fun reasonTravelsWithDetailsAndIsDroppedWhenAirArrives() {
+        val f = ir.tehranweather.test.data.StationDetails("1", 1L, cloudCover = 40)
+        assertEquals("HTTP 403", DetailsParser.combine(f, null, "1", 2L, "HTTP 403")!!.airError)
+        val ok = DetailsParser.combine(f, ir.tehranweather.test.data.AirQuality(aqi = 80), "1", 2L, "ignored")!!
+        assertNull(ok.airError)
+        // Model failed too: the reason alone is still shown.
+        assertEquals("timeout", DetailsParser.combine(null, null, "1", 2L, "timeout")!!.airError)
+        assertNull(DetailsParser.combine(null, null, "1", 2L, null))
+        // Without air quality the saved answer is retried on the next open.
+        assertFalse(DetailsParser.isFresh(f.copy(fetchedAtMillis = 10L), 11L))
+        assertTrue(DetailsParser.isFresh(ok.copy(fetchedAtMillis = 10L), 11L))
+        assertTrue(UiText.all.contains(UiText.AIR_REASON))
+        assertEquals(ok, DetailsParser.decode(DetailsParser.encode(ok)))
+    }
 }

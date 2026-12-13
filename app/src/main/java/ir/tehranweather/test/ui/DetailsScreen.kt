@@ -112,7 +112,7 @@ fun DetailsScreen(state: WeatherUiState, onBack: () -> Unit, onReload: () -> Uni
                         if (ui.error && !ui.loading) item(key = "stale") { Notice(UiText.EXTREMES_REFRESH_FAILED, onReload) }
                         item(key = "sky") { SkyCard(d) }
                         if (d.hours.isNotEmpty()) item(key = "strip") { HoursCard(d.hours) }
-                        item(key = "air") { AirCard(d.air) }
+                        item(key = "air") { AirCard(d.air, d.airError) }
                         d.marine?.let { m -> item(key = "sea") { SeaCard(m) } }
                         d.history?.let { h -> item(key = "history") { HistoryCard(h, state.snapshot?.todayMaxC ?: state.snapshot?.daily?.firstOrNull()?.maxC) } }
                         item(key = "tiles") { DetailTiles(d) }
@@ -243,13 +243,17 @@ fun LegendChip(c: Color, label: String) {
 }
 
 @Composable
-private fun AirCard(a: ir.tehranweather.test.data.AirQuality?) {
+private fun AirCard(a: ir.tehranweather.test.data.AirQuality?, reason: String?) {
     val p = LocalOrsi.current
     OrsiCard(Modifier.padding(horizontal = 12.dp)) {
         SectionTitle(UiText.AIR_QUALITY)
         val aqi = a?.aqi
         if (a == null || aqi == null) {
             Text(UiText.AIR_NO_DATA, color = p.inkDim, style = MaterialTheme.typography.bodyMedium)
+            // Small grey technical reason, so the user can report what failed.
+            if (!reason.isNullOrBlank()) {
+                Text(UiText.AIR_REASON + ": " + reason, color = p.inkFaint, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 2.dp))
+            }
         } else {
             AirBody(a, aqi)
         }

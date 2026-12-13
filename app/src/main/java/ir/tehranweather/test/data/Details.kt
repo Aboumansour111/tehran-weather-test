@@ -79,6 +79,8 @@ data class StationDetails(
     val marine: MarineNow? = null,
     /** 0.8.0: this calendar day over the last ten years. */
     val history: OnThisDay? = null,
+    /** 0.8.7: why no air quality could be shown ("HTTP 403", "timeout", "no city match"); null when [air] is set. */
+    val airError: String? = null,
 )
 
 /** Thunderstorm risk from the model's convective energy (CAPE, J/kg) and its weather code. */
@@ -144,11 +146,15 @@ object DetailsParser {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** Joins the two answers; either may be missing. Null when both failed. */
-    fun combine(forecast: StationDetails?, air: AirQuality?, stationId: String, nowMillis: Long): StationDetails? = when {
-        forecast != null -> forecast.copy(air = air)
+    fun combine(forecast: StationDetails?, air: AirQuality?, stationId: String, nowMillis: Long, airError: String? = null): StationDetails? = when {
+        forecast != null -> forecast.copy(air = air, airError = if (air == null) airError else null)
         air != null -> StationDetails(stationId = stationId, fetchedAtMillis = nowMillis, air = air)
+        airError != null -> StationDetails(stationId = stationId, fetchedAtMillis = nowMillis, airError = airError)
         else -> null
     }
+
+    /** A saved details answer is reused for [CACHE_TTL_MS], but one without air quality is retried on every open. */
+    fun isFresh(d: StationDetails, nowMillis: Long): Boolean = d.air != null && isFresh(d.fetchedAtMillis, nowMillis)
 
     fun isFresh(fetchedAtMillis: Long, nowMillis: Long): Boolean = (nowMillis - fetchedAtMillis) in 0 until CACHE_TTL_MS
 
