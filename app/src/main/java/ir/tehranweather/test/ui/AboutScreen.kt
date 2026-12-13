@@ -30,10 +30,11 @@ import ir.tehranweather.test.BuildConfig
 import ir.tehranweather.test.data.Digits
 import ir.tehranweather.test.data.Sky
 
-/** Credits and licenses. The only screen that may name the external model's provider (CC BY 4.0 attribution). */
+/** Credits and licenses. The only screen that may name the model providers (CC BY 4.0 attribution). */
 object Credits {
     const val DATA_IRIMO = "دمای فعلی، وضعیت جوی و «پیش‌بینی هواشناسی ایران» از سامانه عمومی سازمان هواشناسی کشور (webapp.irimo.ir) دریافت می‌شود."
-    const val DATA_MODEL = "«مدل خارجی»: Weather data by Open-Meteo.com — مجوز CC BY 4.0. نمودار ساعتی و پیش‌بینی هفت‌روزه مدل از این منبع است."
+    const val DATA_MODEL = "پیش‌بینی مدل: مؤسسه هواشناسی نروژ (MET Norway)، مجوز CC BY 4.0. «مدل خارجی»، نمودار ساعتی، پیش‌بینی روزانه و جزئیات بیشتر از این منبع است (Data from MET Norway, api.met.no)."
+    const val DATA_OPEN_METEO = "دمای لحظه‌ای ایستگاه‌ها در صفحه‌های سردترین و گرم‌ترین و نقشه، وضعیت دریا و «این روز در ۱۰ سال گذشته»: Weather data by Open-Meteo.com — مجوز CC BY 4.0."
     const val DATA_AIR = "داده کیفیت هوا: سامانه پایش کیفی هوای کشور، سازمان حفاظت محیط زیست (aqms.doe.ir)"
     const val BOUNDARIES = "مرزهای استانی: geoBoundaries (ODbL)"
     const val FONTS = "قلم‌ها: وزیرمتن (Vazirmatn، صابر راستی‌کردار) و لاله‌زار (Lalezar، برنا ایزدپناه) — هر دو با مجوز SIL Open Font License 1.1."
@@ -56,7 +57,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 Text("نسخه " + Digits.toPersian(BuildConfig.VERSION_NAME), color = p.inkDim, style = MaterialTheme.typography.bodyMedium)
             }
             OrsiCard(Modifier.padding(horizontal = 16.dp)) {
-                listOf(Credits.DATA_IRIMO, Credits.DATA_MODEL, Credits.DATA_AIR, Credits.BOUNDARIES, Credits.FONTS, Credits.DISCLAIMER).forEach {
+                listOf(Credits.DATA_IRIMO, Credits.DATA_MODEL, Credits.DATA_OPEN_METEO, Credits.DATA_AIR, Credits.BOUNDARIES, Credits.FONTS, Credits.DISCLAIMER).forEach {
                     Text(it, color = p.ink, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
                 }
             }
