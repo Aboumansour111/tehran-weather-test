@@ -185,6 +185,11 @@ class DoeAirTest {
         assertTrue(File("src/main/java/ir/tehranweather/test/ui/AboutScreen.kt").readText().contains("Credits.DATA_AIR,"))
     }
 
+    @Test fun aboutCreditsProvinceBoundaries() {
+        assertEquals("مرزهای استانی: geoBoundaries (ODbL)", ir.tehranweather.test.ui.Credits.BOUNDARIES)
+        assertTrue(File("src/main/java/ir/tehranweather/test/ui/AboutScreen.kt").readText().contains("Credits.BOUNDARIES,"))
+    }
+
     @Test fun noOpenMeteoAirQualityCallsLeft() {
         val main = File("src/main")
         val hits = main.walkTopDown().filter { it.isFile && (it.name.endsWith(".kt") || it.name.endsWith(".xml")) }

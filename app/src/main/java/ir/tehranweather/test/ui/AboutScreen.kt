@@ -35,6 +35,7 @@ object Credits {
     const val DATA_IRIMO = "دمای فعلی، وضعیت جوی و «پیش‌بینی هواشناسی ایران» از سامانه عمومی سازمان هواشناسی کشور (webapp.irimo.ir) دریافت می‌شود."
     const val DATA_MODEL = "«مدل خارجی»: Weather data by Open-Meteo.com — مجوز CC BY 4.0. نمودار ساعتی و پیش‌بینی هفت‌روزه مدل از این منبع است."
     const val DATA_AIR = "داده کیفیت هوا: سامانه پایش کیفی هوای کشور، سازمان حفاظت محیط زیست (aqms.doe.ir)"
+    const val BOUNDARIES = "مرزهای استانی: geoBoundaries (ODbL)"
     const val FONTS = "قلم‌ها: وزیرمتن (Vazirmatn، صابر راستی‌کردار) و لاله‌زار (Lalezar، برنا ایزدپناه) — هر دو با مجوز SIL Open Font License 1.1."
     const val DISCLAIMER = "این برنامه وابسته به سازمان هواشناسی نیست. برای تصمیم‌های حساس، اطلاعیه‌ها و هشدارهای رسمی را ببینید."
 }
@@ -55,7 +56,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 Text("نسخه " + Digits.toPersian(BuildConfig.VERSION_NAME), color = p.inkDim, style = MaterialTheme.typography.bodyMedium)
             }
             OrsiCard(Modifier.padding(horizontal = 16.dp)) {
-                listOf(Credits.DATA_IRIMO, Credits.DATA_MODEL, Credits.DATA_AIR, Credits.FONTS, Credits.DISCLAIMER).forEach {
+                listOf(Credits.DATA_IRIMO, Credits.DATA_MODEL, Credits.DATA_AIR, Credits.BOUNDARIES, Credits.FONTS, Credits.DISCLAIMER).forEach {
                     Text(it, color = p.ink, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
                 }
             }
