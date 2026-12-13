@@ -75,10 +75,6 @@ data class StationDetails(
     val et0MmToday: Double? = null,
     val hours: List<DetailHour> = emptyList(),
     val air: AirQuality? = null,
-    /** 0.8.0: sea state for coastal stations. */
-    val marine: MarineNow? = null,
-    /** 0.8.0: this calendar day over the last ten years. */
-    val history: OnThisDay? = null,
     /** 0.8.7: why no air quality could be shown ("HTTP 403", "timeout", "no city match"); null when [air] is set. */
     val airError: String? = null,
 )
