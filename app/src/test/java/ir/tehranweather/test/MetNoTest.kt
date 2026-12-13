@@ -41,7 +41,7 @@ class MetNoTest {
 
     @Test fun identifyingUserAgent() {
         val ua = MetNo.userAgent("0.8.7")
-        assertEquals("Orsi/0.8.7 https://github.com/Aboumansour111/tehran-weather-test", ua)
+        assertEquals("Orsi/0.8.7 ir.orsi.weather", ua)
         assertFalse(ua.lowercase().contains("okhttp"))
     }
 

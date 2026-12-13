@@ -25,7 +25,7 @@ import java.util.TimeZone
 object MetNo {
     const val HOST = "api.met.no"
     const val BASE = "https://api.met.no/weatherapi/locationforecast/2.0/complete"
-    const val CONTACT = "https://github.com/Aboumansour111/tehran-weather-test"
+    const val CONTACT = "ir.orsi.weather"
 
     /** Days of model forecast kept for the daily list (same as before). */
     const val MAX_DAYS = 7

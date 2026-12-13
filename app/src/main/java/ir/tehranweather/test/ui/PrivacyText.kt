@@ -1,14 +1,12 @@
 package ir.tehranweather.test.ui
 
 /**
- * Privacy policy shown in About. The online copy (docs/privacy.html, GitHub Pages) carries the same text;
+ * Privacy policy shown in About (no link to the online copy is shown in the app). docs/privacy.html carries the same text;
  * PrivacyTextTest keeps the two in step. Update both together and bump [UPDATED].
  */
 object PrivacyText {
     const val TITLE = "حریم خصوصی"
     const val UPDATED = "آخرین به‌روزرسانی: ۲۲ آذر ۱۴۰۵"
-    const val ONLINE_URL = "https://aboumansour111.github.io/tehran-weather-test/privacy.html"
-    const val ONLINE_LABEL = "نسخهٔ آنلاین سیاست حریم خصوصی"
     const val TAPSELL_POLICY_URL = "https://developer.tapsell.ir/docs/sdk/policies/privacy-policy"
 
     val SECTIONS: List<Pair<String, String>> = listOf(

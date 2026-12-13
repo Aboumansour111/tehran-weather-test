@@ -81,7 +81,7 @@ private fun PrivacyCard() {
             Text(heading, color = p.ink, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
             Text(body, color = p.ink, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
         }
-        listOf(PrivacyText.ONLINE_LABEL to PrivacyText.ONLINE_URL, "سیاست حریم خصوصی تپسل" to PrivacyText.TAPSELL_POLICY_URL).forEach { (label, url) ->
+        listOf("سیاست حریم خصوصی تپسل" to PrivacyText.TAPSELL_POLICY_URL).forEach { (label, url) ->
             Text(
                 label, color = p.ink, style = MaterialTheme.typography.bodyMedium, textDecoration = TextDecoration.Underline,
                 modifier = Modifier.padding(vertical = 8.dp).clickable { runCatching { uri.openUri(url) } },

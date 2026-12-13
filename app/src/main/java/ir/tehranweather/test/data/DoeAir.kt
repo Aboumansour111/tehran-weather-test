@@ -89,8 +89,8 @@ object DoeAir {
     fun joinReasons(map: String?, city: String?): String? =
         listOfNotNull(map?.let { "map: $it" }, city?.let { "city: $it" }).joinToString(" · ").ifEmpty { null }
 
-    /** The only header the air-quality requests carry, in AirCheck's form ("AirCheck/0.2 (+https://github.com/ZethRise/AirCheck)"). */
-    fun userAgent(versionName: String): String = "Orsi/$versionName (+https://github.com/Aboumansour111/tehran-weather-test)"
+    /** The only header the air-quality requests carry, in the same form AirCheck uses ("AirCheck/0.2 (+project page)"). */
+    fun userAgent(versionName: String): String = "Orsi/$versionName (ir.orsi.weather)"
 
     /** The national answer is reused for 20 minutes (the network publishes hourly). */
     const val CACHE_TTL_MS = 20L * 60 * 1000

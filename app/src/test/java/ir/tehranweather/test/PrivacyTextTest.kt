@@ -34,7 +34,10 @@ class PrivacyTextTest {
         assertTrue(!online().contains("تغییرات و تماس"))
     }
 
-    @Test fun onlineUrlPointsToPagesFile() {
-        assertTrue(PrivacyText.ONLINE_URL.endsWith("/privacy.html"))
+    @Test fun appAndStoreTextNeverShowGithub() {
+        val sources = File("src/main/java").walkTopDown().filter { it.isFile && it.extension == "kt" }
+        sources.forEach { assertTrue(it.name, !it.readText().lowercase().contains("github")) }
+        val desc = listOf(File("../fastlane"), File("fastlane")).first { it.exists() }.walkTopDown().filter { it.extension == "txt" }
+        desc.forEach { assertTrue(it.name, !it.readText().lowercase().contains("github")) }
     }
 }

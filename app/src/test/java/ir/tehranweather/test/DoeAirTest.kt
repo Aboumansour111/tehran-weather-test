@@ -202,7 +202,7 @@ class DoeAirTest {
         assertEquals("https://aqms.doe.ir/Home/LoadAQIMap?id=2", DoeAir.MAP_URL)
         assertEquals("https://aqms.doe.ir/Home/GetAQIDataByRegion/", DoeAir.REGION_URL)
         assertEquals("2", DoeAir.INDEX_TYPE)
-        assertEquals("Orsi/0.8.7 (+https://github.com/Aboumansour111/tehran-weather-test)", DoeAir.userAgent("0.8.7"))
+        assertEquals("Orsi/0.8.7 (ir.orsi.weather)", DoeAir.userAgent("0.8.7"))
         val repo = File("src/main/java/ir/tehranweather/test/data/WeatherRepository.kt").readText()
         listOf("X-Requested-With", "Referer", "AspxAutoDetectCookieSupport").forEach { assertFalse(it, repo.contains(it)) }
         assertTrue(repo.contains(".readTimeout(30, TimeUnit.SECONDS)"))
