@@ -9,7 +9,7 @@ enum class MapLayer { CLOUD, PRECIP, THUNDER }
 data class MapPoint(val station: Station, val level: Int, val reading: StationTemp)
 
 /**
- * National map drawn from the shared national sweep: each station is a dot at its coordinates
+ * National map drawn from the shared national sweep (IRIMO observations): each station is a dot at its coordinates
  * (no map tiles), coloured by the chosen layer. Pure logic, unit-tested.
  */
 object NationalMap {
@@ -103,7 +103,7 @@ object NationalMap {
         else -> 3
     }
 
-    /** 0 dry … 3 heavy (mm in the last 15 minutes / hour as the model reports it). */
+    /** 0 dry … 3 heavy (mm observed over the last 6 hours). */
     fun precipLevel(mm: Double?, weatherCode: Int?): Int? = when {
         mm == null && weatherCode == null -> null
         (mm ?: 0.0) >= 2.5 -> 3
@@ -120,7 +120,7 @@ object NationalMap {
     }
 
     /** True when a saved sweep predates the map fields and must be fetched again for the map. */
-    fun hasLayers(result: ExtremesResult): Boolean = result.readings.any { it.cloudCover != null || it.cape != null }
+    fun hasLayers(result: ExtremesResult): Boolean = result.readings.any { it.cloudCover != null || it.weatherCode != null }
 
     fun points(result: ExtremesResult, stations: List<Station>, layer: MapLayer): List<MapPoint> {
         val byId = stations.associateBy { it.id }

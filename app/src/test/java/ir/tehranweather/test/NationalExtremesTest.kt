@@ -10,7 +10,6 @@ import ir.tehranweather.test.ui.Screen
 import ir.tehranweather.test.ui.StartDestination
 import ir.tehranweather.test.ui.UiText
 import ir.tehranweather.test.ui.UpdatedLabel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,7 +18,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import java.util.concurrent.atomic.AtomicInteger
 
 /** 0.6.0: coldest / warmest station in the country right now. */
 class NationalExtremesTest {
@@ -29,42 +27,20 @@ class NationalExtremesTest {
 
     private fun many(n: Int) = (1..n).map { st("s$it", "ایستگاه $it", 25.0 + it * 0.01, 45.0 + it * 0.01) }
 
-    /** Fake multi-location body: one array entry per coordinate pair, temperature = index + offset. */
-    private fun fakeBody(url: String, offset: Double = 0.0): String {
-        val n = url.substringAfter("latitude=").substringBefore("&").split(",").size
-        return (0 until n).joinToString(",", "[", "]") { i ->
-            val loc = if (i == 0) "" else "\"location_id\":$i,"
-            "{$loc\"current\":{\"time\":\"2026-12-10T19:45\",\"temperature_2m\":${i + offset},\"weather_code\":0}}"
-        }
+    private val bundled by lazy { StationParsers.parseStationList(File("src/main/assets/stations.json").readText()) }
+
+    /** Real public.json rows captured 2026-12-13 08:00 Tehran (see resources/README.md). */
+    private val sample by lazy { javaClass.classLoader!!.getResource("public_extremes_sample.json")!!.readText() }
+
+    // --- one IRIMO request ------------------------------------------------------------------
+
+    @Test fun bundledStationsWithCoordinates() {
+        assertEquals(581, bundled.size)
+        assertEquals(bundled.count { it.lat != null && it.lon != null }, NationalExtremes.withCoords(bundled).size)
     }
 
-    // --- batches ---------------------------------------------------------------------------
-
-    @Test fun bundledStationsSplitIntoSixBatchesOfAtMostHundred() {
-        val stations = StationParsers.parseStationList(File("src/main/assets/stations.json").readText())
-        assertEquals(581, stations.size)
-        val usable = NationalExtremes.withCoords(stations)
-        assertEquals(stations.count { it.lat != null && it.lon != null }, usable.size)
-        val parts = NationalExtremes.batches(usable)
-        assertEquals((usable.size + 99) / 100, parts.size)
-        assertTrue(parts.all { it.size <= 100 })
-        assertEquals(usable.size, parts.sumOf { it.size })
-        assertEquals(usable.map { it.id }, parts.flatten().map { it.id })
-    }
-
-    @Test fun batchEdges() {
-        assertTrue(NationalExtremes.batches(emptyList<Int>()).isEmpty())
-        assertEquals(listOf(100), NationalExtremes.batches((1..100).toList()).map { it.size })
-        assertEquals(listOf(100, 1), NationalExtremes.batches((1..101).toList()).map { it.size })
-        assertEquals(listOf(100, 100, 100, 100, 100, 81), NationalExtremes.batches((1..581).toList()).map { it.size })
-    }
-
-    @Test fun urlIsOneMultiLocationRequest() {
-        val b = listOf(st("1", "a", 35.68921, 51.389), st("2", "b", 38.4333333, 47.0666667))
-        val u = NationalExtremes.url(b)
-        assertTrue(u, u.contains("latitude=35.6892,38.4333&longitude=51.3890,47.0667"))
-        assertTrue(u.contains("current=temperature_2m,weather_code"))
-        assertTrue(u.contains("timezone=Asia%2FTehran"))
+    @Test fun sourceIsIrimoPublicSnapshot() {
+        assertEquals("https://webapp.irimo.ir/metapi/public.json", NationalExtremes.URL)
     }
 
     @Test fun stationsWithoutCoordinatesAreSkipped() {
@@ -72,20 +48,60 @@ class NationalExtremesTest {
         assertEquals(listOf("1"), NationalExtremes.withCoords(list).map { it.id })
     }
 
-    // --- parsing ---------------------------------------------------------------------------
+    // --- parsing public.json ------------------------------------------------------------------
 
-    @Test fun parsesArrayAndSingleObject() {
-        val b = listOf(st("1", "a"), st("2", "b"))
-        val arr = """[{"current":{"temperature_2m":2.0,"weather_code":0}},{"location_id":1,"current":{"temperature_2m":-3.1,"weather_code":3}}]"""
-        val r = NationalExtremes.parseBatch(arr, b)!!
-        assertEquals(listOf(StationTemp("1", 2.0, 0), StationTemp("2", -3.1, 3)), r)
-        val one = """{"current":{"temperature_2m":7.5,"weather_code":61}}"""
-        assertEquals(listOf(StationTemp("1", 7.5, 61)), NationalExtremes.parseBatch(one, b.take(1)))
-        assertNull(NationalExtremes.parseBatch("""{"error":true,"reason":"x"}""", b))
-        assertNull(NationalExtremes.parseBatch("not json", b))
-        // A location with no temperature is simply missing.
-        val gap = """[{"current":{"temperature_2m":null}},{"location_id":1,"current":{"temperature_2m":4.0}}]"""
-        assertEquals(listOf("2"), NationalExtremes.parseBatch(gap, b)!!.map { it.stationId })
+    @Test fun parsesRealPublicRows() {
+        val r = NationalExtremes.parsePublic(sample, bundled, 42L)!!
+        // 10 rows: one station not in the app's list (19886), one without temperature (99686) and one report
+        // 7 h older than the newest (18720) are left out.
+        assertEquals(listOf("40733", "40754", "99375", "40702", "40781", "99370", "19998"), r.readings.map { it.stationId })
+        assertEquals(7, r.checked)
+        assertEquals(NationalExtremes.withCoords(bundled).size, r.total)
+        assertTrue(r.partial)
+        assertEquals(42L, r.fetchedAtMillis)
+        val byId = r.readings.associateBy { it.stationId }
+        // Tehran Mehrabad: weather id 1 = صاف, no cloud group.
+        assertEquals(StationTemp("40754", 8.0, 0, null, 0.0, null, "صاف", 1797136200000L), byId["40754"])
+        // Khodabandeh: id 5 (ابری), 7 oktas.
+        assertEquals(87, byId["40733"]!!.cloudCover)
+        assertEquals(3, byId["40733"]!!.weatherCode)
+        // Shahriar: id 20 = dust; ww 5 (haze) maps to no code, the Persian text drives the icon.
+        assertEquals("غبار آلود", byId["99375"]!!.conditionFa)
+        assertNull(byId["99375"]!!.weatherCode)
+        // Mehran: id 31 = rain.
+        assertEquals(61, byId["40781"]!!.weatherCode)
+        assertEquals(100, byId["40702"]!!.cloudCover)
+        val cold = NationalExtremes.rank(r, bundled, ExtremeKind.COLDEST)
+        assertEquals("99370", cold.first().station.id)
+        assertEquals(-3.4, cold.first().tempC, 0.0)
+        assertEquals("19998", NationalExtremes.rank(r, bundled, ExtremeKind.WARMEST).first().station.id)
+        assertEquals("صاف", NationalExtremes.rank(r, bundled, ExtremeKind.WARMEST).first { it.station.id == "40754" }.conditionFa)
+    }
+
+    @Test fun badBodiesGiveNull() {
+        assertNull(NationalExtremes.parsePublic("not json", bundled, 0L))
+        assertNull(NationalExtremes.parsePublic("{}", bundled, 0L))
+        assertNull(NationalExtremes.parsePublic("[]", bundled, 0L))
+        assertNull(NationalExtremes.parsePublic(sample, emptyList(), 0L))
+        val noTemp = """[{"wmo_code":"40754","t":null},{"wmo_code":"40754","t":"--"}]"""
+        assertNull(NationalExtremes.parsePublic(noTemp, bundled, 0L))
+        val absurd = """[{"wmo_code":"40754","t":"999"}]"""
+        assertNull(NationalExtremes.parsePublic(absurd, bundled, 0L))
+    }
+
+    @Test fun synopPresentWeatherCodes() {
+        assertEquals(95, NationalExtremes.codeOfSynop(95))
+        assertEquals(95, NationalExtremes.codeOfSynop(17))
+        assertEquals(45, NationalExtremes.codeOfSynop(45))
+        assertEquals(63, NationalExtremes.codeOfSynop(63))
+        assertEquals(73, NationalExtremes.codeOfSynop(73))
+        assertEquals(80, NationalExtremes.codeOfSynop(81))
+        assertNull(NationalExtremes.codeOfSynop(5))
+        assertNull(NationalExtremes.codeOfSynop(null))
+        // Present weather wins over the IRIMO id.
+        assertEquals(95, NationalExtremes.codeOf(95, 1))
+        assertEquals(0, NationalExtremes.codeOf(null, 1))
+        assertNull(NationalExtremes.codeOf(null, 17))
     }
 
     // --- min / max and ties ----------------------------------------------------------------
@@ -125,65 +141,26 @@ class NationalExtremesTest {
         assertEquals(listOf("1"), NationalExtremes.rank(r, five, ExtremeKind.COLDEST).map { it.station.id })
     }
 
-    // --- fetching: concurrency, failed batches ----------------------------------------------
+    // --- fetching: one request per refresh --------------------------------------------------
 
-    @Test fun fetchesInBatchesWithAtMostTwoInFlight() = runBlocking {
-        val stations = many(581)
-        val calls = AtomicInteger(0)
-        val inFlight = AtomicInteger(0)
-        var peak = 0
+    @Test fun oneRequestForTheWholeCountry() = runBlocking {
+        val urls = mutableListOf<String>()
         val progress = mutableListOf<Int>()
-        val r = NationalExtremes.fetchAll(stations, 1000L, fetch = { url ->
-            calls.incrementAndGet()
-            val now = inFlight.incrementAndGet()
-            peak = maxOf(peak, now)
-            delay(20)
-            inFlight.decrementAndGet()
-            fakeBody(url)
-        }, onProgress = { done, _ -> synchronized(progress) { progress += done } })
+        val r = NationalExtremes.fetchAll(bundled, 1000L, fetch = { u -> urls += u; sample },
+            onProgress = { done, _ -> progress += done })
         assertNotNull(r)
-        assertEquals(6, calls.get())
-        assertTrue("peak=$peak", peak <= NationalExtremes.MAX_PARALLEL)
-        assertEquals(2, peak)
-        assertEquals(581, r!!.checked)
-        assertEquals(581, r.total)
-        assertFalse(r.partial)
-        assertEquals(1000L, r.fetchedAtMillis)
+        assertEquals(listOf(NationalExtremes.URL), urls)
+        assertEquals(7, r!!.checked)
         assertEquals(0, progress.first())
-        assertEquals(581, progress.last())
+        assertEquals(NationalExtremes.withCoords(bundled).size, progress.last())
+        assertEquals("۷ ایستگاه از ۵۸۰ ایستگاه گزارش داده‌اند", UiText.checked(r.checked, r.total))
     }
 
-    @Test fun failedBatchStillGivesAPartialResult() = runBlocking {
-        val stations = many(250) // batches 100, 100, 50
-        val n = AtomicInteger(0)
-        val r = NationalExtremes.fetchAll(stations, 0L, fetch = { url ->
-            if (url.contains("latitude=" + String.format(java.util.Locale.US, "%.4f", stations[100].lat))) null
-            else { n.incrementAndGet(); fakeBody(url) }
-        })
-        assertNotNull(r)
-        assertEquals(2, n.get())
-        assertEquals(150, r!!.checked)
-        assertEquals(250, r.total)
-        assertTrue(r.partial)
-        assertEquals("۱۵۰ ایستگاه از ۲۵۰ ایستگاه بررسی شد", UiText.checked(r.checked, r.total))
-        assertFalse(r.readings.any { it.stationId in stations.subList(100, 200).map { s -> s.id } })
-    }
-
-    @Test fun throwingOrGarbageBatchCountsAsFailed() = runBlocking {
-        val stations = many(150)
-        var i = 0
-        val r = NationalExtremes.fetchAll(stations, 0L, fetch = { url ->
-            i++
-            if (i == 1) throw java.io.IOException("x") else fakeBody(url)
-        }, maxParallel = 1)
-        assertEquals(50, r!!.checked)
-        val bad = NationalExtremes.fetchAll(stations, 0L, fetch = { "<html>" })
-        assertNull(bad)
-    }
-
-    @Test fun allBatchesFailingGivesNull() = runBlocking {
-        assertNull(NationalExtremes.fetchAll(many(300), 0L, fetch = { null }))
-        assertNull(NationalExtremes.fetchAll(emptyList(), 0L, fetch = { "[]" }))
+    @Test fun failedOrGarbageRequestGivesNull() = runBlocking {
+        assertNull(NationalExtremes.fetchAll(bundled, 0L, fetch = { null }))
+        assertNull(NationalExtremes.fetchAll(bundled, 0L, fetch = { throw java.io.IOException("x") }))
+        assertNull(NationalExtremes.fetchAll(bundled, 0L, fetch = { "<html>" }))
+        assertNull(NationalExtremes.fetchAll(emptyList(), 0L, fetch = { sample }))
     }
 
     // --- 30-minute cache -------------------------------------------------------------------
@@ -212,7 +189,7 @@ class NationalExtremesTest {
     @Test fun labelsAndUpdatedTime() {
         assertEquals("سردترین ایستگاه کشور در حال حاضر", UiText.COLDEST_NOW)
         assertEquals("گرم‌ترین ایستگاه کشور در حال حاضر", UiText.WARMEST_NOW)
-        assertEquals("دمای تخمینی مدل برای محل ایستگاه", UiText.MODEL_ESTIMATE_NOTE)
+        assertEquals("دمای دیدبانی‌شده · سازمان هواشناسی", UiText.OBSERVED_NOTE)
         // 2026-12-10 16:15 UTC = 19:45 Tehran
         val t = java.util.GregorianCalendar(java.util.TimeZone.getTimeZone("UTC")).apply {
             clear(); set(2026, 11, 10, 16, 15)

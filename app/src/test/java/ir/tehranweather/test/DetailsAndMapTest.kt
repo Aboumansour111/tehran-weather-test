@@ -122,22 +122,21 @@ class DetailsAndMapTest {
 
     private fun st(id: String, name: String, lat: Double?, lon: Double?) = Station(id, name, "", lat, lon, 7)
 
-    @Test fun sweepAlsoAsksForMapLayers() {
-        val u = NationalExtremes.url(listOf(st("1", "a", 35.0, 51.0)))
-        assertTrue(u.contains("current=temperature_2m,weather_code,cloud_cover,precipitation,cape"))
-    }
-
-    @Test fun parseBatchReadsMapLayers() {
+    @Test fun observationsFeedMapLayers() {
         val b = listOf(st("1", "a", 35.0, 51.0), st("2", "b", 30.0, 50.0))
-        val body = """[{"location_id":0,"current":{"temperature_2m":4.0,"weather_code":95,"cloud_cover":90,"precipitation":1.2,"cape":800.0}},
-            {"location_id":1,"current":{"temperature_2m":10.0,"weather_code":0,"cloud_cover":0,"precipitation":0.0,"cape":0.0}}]"""
-        val r = NationalExtremes.parseBatch(body, b)!!
-        assertEquals(StationTemp("1", 4.0, 95, 90, 1.2, 800.0), r[0])
-        assertEquals(StationTemp("2", 10.0, 0, 0, 0.0, 0.0), r[1])
+        val body = """[{"wmo_code":"1","t":"4.0","ww":"95","n":"8.0","rrr6":"1.2","weather":"5","data_time":1000},
+            {"wmo_code":"2","t":"10.0","ww":null,"n":"0.0","rrr6":"0.0","weather":"1","data_time":1000}]"""
+        val r = NationalExtremes.parsePublic(body, b, 0L)!!.readings
+        assertEquals(StationTemp("1", 4.0, 95, 100, 1.2, null, "ابری", 1000L), r[0])
+        assertEquals(StationTemp("2", 10.0, 0, 0, 0.0, null, "صاف", 1000L), r[1])
+        assertEquals(3, NationalMap.level(MapLayer.THUNDER, r[0]))
+        assertEquals(0, NationalMap.level(MapLayer.THUNDER, r[1]))
+        assertEquals(2, NationalMap.level(MapLayer.PRECIP, r[0]))
+        assertEquals(3, NationalMap.level(MapLayer.CLOUD, r[0]))
     }
 
     @Test fun oldSweepsHaveNoLayers() {
-        val old = ExtremesResult(listOf(StationTemp("1", 2.0, 0)), 0L, 1, 1)
+        val old = ExtremesResult(listOf(StationTemp("1", 2.0)), 0L, 1, 1)
         assertFalse(NationalMap.hasLayers(old))
         assertTrue(NationalMap.hasLayers(old.copy(readings = listOf(StationTemp("1", 2.0, 0, cloudCover = 10)))))
         // An old cached sweep decodes with empty layers.

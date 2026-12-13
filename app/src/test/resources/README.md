@@ -14,3 +14,8 @@ The national air-quality network (`aqms.doe.ir`) answers only from Iranian netwo
 These two files are the fixtures of the open-source client ZethRise/AirCheck (MIT, `app/src/test/java/com/aircheck/data/ParsersTest.kt`), copied unchanged:
 - `doe_map_sample.json`: `GET https://aqms.doe.ir/Home/LoadAQIMap?id=2` ("now" index): `{"T": time, "D": [{t: lat, n: lon, V: active, S: station, R: "province - city", P: pollutant, A: AQI}]}`.
 - `doe_region_sample.json`: `POST https://aqms.doe.ir/Home/GetAQIDataByRegion/` with `Date=1405/07/11 07:00&type=2`: `{"Data": [{StateName_Fa, Region_Fa, Pollutant, Date_Shamsi, AQI, CO, O3, NO2, SO2, PM2_5, PM10}]}` (pollutant values are sub-indices).
+
+## National observations (0.8.9)
+- `public_extremes_sample.json`: 10 rows copied unchanged from `https://webapp.irimo.ir/metapi/public.json`, fetched 2026-12-13 ~08:30 UTC (reports of 08:00 Tehran):
+  stations 40733, 40754, 99375, 40702, 40781, 99370, 19998 (fresh, in the app's list), 19886 (not in the list), 18720 (a 01:00 report, 7 h old) and 99686 (no temperature).
+  The `weather` field is IRIMO's `weather_id` (same as `weatherapi.php`): 1 صاف, 2 کمی ابری, 3 قسمتی ابری, 4 نیمه ابری, 5 ابری, 17 وزش باد, 20 غبار آلود, 24 دمه, 31 بارش باران (checked one station each against `weatherapi.php` the same morning).

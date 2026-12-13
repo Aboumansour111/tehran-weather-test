@@ -153,7 +153,7 @@ fun MapScreen(
                             if (ex.offline) Text(UiText.OFFLINE, color = p.inkDim, style = MaterialTheme.typography.labelSmall)
                             if (result.partial) Text(UiText.checked(result.checked, result.total), color = p.inkDim, style = MaterialTheme.typography.labelSmall)
                             Text(UiText.MAP_HINT, color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
-                            Text(UiText.MODEL_NOTE, color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
+                            Text(UiText.MAP_SOURCE_NOTE, color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }

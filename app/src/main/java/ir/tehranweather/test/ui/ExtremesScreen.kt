@@ -110,7 +110,7 @@ fun ExtremesScreen(
                             Text(UpdatedLabel.of(result.fetchedAtMillis, System.currentTimeMillis()), color = p.inkDim, style = MaterialTheme.typography.labelMedium)
                             if (ex.offline) Text(UiText.OFFLINE, color = p.inkDim, style = MaterialTheme.typography.labelSmall)
                             if (result.partial) Text(UiText.checked(result.checked, result.total), color = p.inkDim, style = MaterialTheme.typography.labelSmall)
-                            Text(UiText.MODEL_ESTIMATE_NOTE, color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
+                            Text(UiText.OBSERVED_NOTE, color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -158,7 +158,7 @@ private fun StaleNote(onRetry: () -> Unit) {
     }
 }
 
-private fun skyOfCode(code: Int?): Sky = WeatherCodes.skyOfCode(code) ?: Sky.CLEAR
+private fun skyOf(r: RankedStation): Sky = WeatherCodes.skyOfText(r.conditionFa) ?: WeatherCodes.skyOfCode(r.weatherCode) ?: Sky.CLEAR
 
 @Composable
 private fun LeaderCard(r: RankedStation, kind: ExtremeKind, onSelect: (Station) -> Unit) {
@@ -179,10 +179,10 @@ private fun LeaderCard(r: RankedStation, kind: ExtremeKind, onSelect: (Station) 
                     Text(r.station.nameFa, color = p.ink, style = MaterialTheme.typography.headlineSmall, maxLines = 2)
                     Text(r.station.province, color = p.inkDim, style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(4.dp))
-                    Text(WeatherCodes.persian(r.weatherCode), color = p.inkDim, style = MaterialTheme.typography.labelMedium)
+                    Text(r.conditionFa ?: WeatherCodes.persian(r.weatherCode), color = p.inkDim, style = MaterialTheme.typography.labelMedium)
                 }
                 WeatherGlyph(
-                    skyOfCode(r.weatherCode), !p.night, Modifier.size(56.dp),
+                    skyOf(r), !p.night, Modifier.size(56.dp),
                     cloud = p.ink.copy(alpha = if (p.night) 0.75f else 0.55f), moonCutout = p.card,
                 )
                 Spacer(Modifier.width(10.dp))
@@ -213,7 +213,7 @@ private fun RankRow(r: RankedStation, showDivider: Boolean, onSelect: (Station) 
                 Text(r.station.province, color = p.inkFaint, style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
             WeatherGlyph(
-                skyOfCode(r.weatherCode), !p.night, Modifier.size(24.dp),
+                skyOf(r), !p.night, Modifier.size(24.dp),
                 cloud = p.ink.copy(alpha = if (p.night) 0.75f else 0.55f), moonCutout = p.card,
             )
             Spacer(Modifier.width(8.dp))

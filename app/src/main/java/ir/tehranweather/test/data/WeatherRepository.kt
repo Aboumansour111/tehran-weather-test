@@ -30,6 +30,7 @@ class WeatherRepository(private val context: Context) {
         const val ACCEPT_LANGUAGE = "fa-IR,fa;q=0.9,en;q=0.8"
         const val DOE_TAG = "OrsiDoe"
         const val STATIONS_MAX_AGE_MS = 7L * 24 * 3600 * 1000
+        const val PUBLIC_REUSE_MS = 10L * 60 * 1000
         val json = Json { ignoreUnknownKeys = true }
     }
 
@@ -59,7 +60,8 @@ class WeatherRepository(private val context: Context) {
     private val doeFile = File(cacheDir, "doe_air.json")
     private val stationsFile = File(cacheDir, "stations.json")
 
-    private val extremesFile = File(cacheDir, "extremes.json")
+    // 0.8.9: renamed so a sweep saved from the old model source is never shown again.
+    private val extremesFile = File(cacheDir, "extremes_irimo.json").also { File(cacheDir, "extremes.json").delete() }
 
     private fun cacheFile(stationId: String) = File(cacheDir, "snap_$stationId.json")
 
@@ -121,9 +123,20 @@ class WeatherRepository(private val context: Context) {
         list
     }
 
+    @Volatile private var publicCache: Pair<Long, String>? = null
+
+    /** public.json (~2 MB) is shared by the station list, the extremes and the map: asked at most once per 10 minutes. */
+    private fun publicBody(): String? {
+        val now = System.currentTimeMillis()
+        publicCache?.let { (t, b) -> if (now - t in 0 until PUBLIC_REUSE_MS) return b }
+        val b = get(IrimoApiParser.PUBLIC_URL, irimo = true) ?: return null
+        publicCache = now to b
+        return b
+    }
+
     /** National snapshot of current temperatures (for the station list). */
     suspend fun publicReadings(): Map<String, PublicReading> = withContext(Dispatchers.IO) {
-        val body = get(IrimoApiParser.PUBLIC_URL, irimo = true) ?: return@withContext emptyMap()
+        val body = publicBody() ?: return@withContext emptyMap()
         runCatching { StationParsers.parsePublic(body) }.getOrDefault(emptyMap())
     }
 
@@ -159,12 +172,12 @@ class WeatherRepository(private val context: Context) {
         }.getOrNull()
     }
 
-    /** National sweep for the coldest/warmest screens; cached on disk when at least one batch arrived. */
+    /** National sweep for the coldest/warmest screens and the map: one IRIMO request; cached on disk when it arrived. */
     suspend fun fetchExtremes(stations: List<Station>, onProgress: (Int, Int) -> Unit): ExtremesResult? {
         val r = NationalExtremes.fetchAll(
             stations = stations,
             nowMillis = System.currentTimeMillis(),
-            fetch = { url -> withContext(Dispatchers.IO) { get(url, irimo = false) } },
+            fetch = { withContext(Dispatchers.IO) { publicBody() } },
             onProgress = onProgress,
         )
         if (r != null) withContext(Dispatchers.IO) { writeAtomic(extremesFile, NationalExtremes.encode(r)) }
@@ -190,15 +203,8 @@ class WeatherRepository(private val context: Context) {
             if (why != null) Log.w(DOE_TAG, "air quality for ${station.id} (${station.nameFa}): $why")
             a to why
         }
-        val sea = async(Dispatchers.IO) { get(SeaAndHistory.marineUrl(lat, lon), irimo = false)?.let { SeaAndHistory.parseMarine(it) } }
-        val today = todayIso()
-        // The past does not change: reuse a saved history of the same calendar day instead of asking again.
-        val oldHistory = loadDetailsCache(station.id)?.history?.takeIf { it.monthDay == today.drop(5) }
-        val hist = async(Dispatchers.IO) {
-            oldHistory ?: get(SeaAndHistory.historyUrl(lat, lon, today), irimo = false)?.let { SeaAndHistory.parseHistory(it, today) }
-        }
         val (airValue, airWhy) = air.await()
-        val d = DetailsParser.combine(fc.await(), airValue, station.id, now, airWhy)?.copy(marine = sea.await(), history = hist.await())
+        val d = DetailsParser.combine(fc.await(), airValue, station.id, now, airWhy)
         if (d != null) withContext(Dispatchers.IO) { writeAtomic(detailsFile(station.id), DetailsParser.encode(d)) }
         d
     }
