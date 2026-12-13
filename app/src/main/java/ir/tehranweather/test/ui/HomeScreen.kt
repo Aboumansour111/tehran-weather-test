@@ -477,7 +477,7 @@ private fun HourlyCard(hours: List<HourlyPoint>, modifier: Modifier = Modifier) 
                 // Labelled points every 3 hours
                 for (i in pts.indices step 3) {
                     val cx = x(i)
-                    val hl = measurer.measure(if (i == 0) UiText.NOW else Fmt.hour(pts[i].hour), hourStyle)
+                    val hl = measurer.measure(if (i == 0) UiText.NOW else Fmt.hourOf(pts[i].time), hourStyle)
                     drawText(hl, topLeft = Offset(cx - hl.size.width / 2f, size.height - hl.size.height))
                     val t = pts[i].tempC ?: continue
                     val cy = y(t)
@@ -494,8 +494,11 @@ private fun HourlyCard(hours: List<HourlyPoint>, modifier: Modifier = Modifier) 
                 Box(Modifier.size(width = 10.dp, height = 8.dp).clip(RoundedCornerShape(2.dp)).background(rainColor))
                 Spacer(Modifier.width(6.dp))
                 Text(UiText.HOURLY_PRECIP, color = p.inkDim, style = MaterialTheme.typography.labelSmall)
-                Spacer(Modifier.width(12.dp))
-                Text(UiText.HOURLY_PROB, color = rainColor, style = MaterialTheme.typography.labelSmall)
+                // The model gives no precipitation probability; this legend shows only when some hour has one.
+                if (pts.any { MeteogramRain.showProb(it.precipProbability) }) {
+                    Spacer(Modifier.width(12.dp))
+                    Text(UiText.HOURLY_PROB, color = rainColor, style = MaterialTheme.typography.labelSmall)
+                }
             }
         } else {
             Text(

@@ -207,13 +207,14 @@ private fun HoursCard(hours: List<DetailHour>) {
                     Modifier.width(44.dp).clip(RoundedCornerShape(12.dp)).background(p.track.copy(alpha = 0.06f)).padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(Fmt.hour(h.hour), color = p.inkDim, style = MaterialTheme.typography.labelSmall)
+                    Text(Fmt.hourOf(h.time), color = p.inkDim, style = MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.height(4.dp))
                     Dot(layerColor(p, MapLayer.CLOUD, cloud))
                     Dot(layerColor(p, MapLayer.PRECIP, rain))
                     Dot(layerColor(p, MapLayer.THUNDER, thunder))
                     Spacer(Modifier.height(2.dp))
-                    Text(Fmt.percent(h.precipProbability ?: 0), color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
+                    // The model gives no probability: show the hour's amount when it rains, else an empty line (never "0%").
+                    Text(Fmt.hourRainLabel(h.precipProbability, h.precipMm), color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -306,16 +307,23 @@ private fun DetailTiles(d: StationDetails) {
     val p = LocalOrsi.current
     val accents = if (p.night) listOf(p.cool, Color(0xFFF6C65B), p.warm, Color(0xFF8DC07A)) else listOf(p.panes[2], p.panes[0], p.panes[3], p.panes[1])
     val items = buildList {
-        add(Triple(UiText.UV, Fmt.uv(d.uvIndex), d.uvMaxToday?.let { UiText.UV_MAX + " " + Fmt.uv(it) + " · " + (UvBand.of(it)?.label ?: "") }))
-        add(Triple(UiText.DEW_POINT, Fmt.temp(d.dewPointC), null))
-        add(Triple(UiText.PRESSURE, Fmt.hpa(d.pressureHpa), null))
-        add(Triple(UiText.GUSTS, Fmt.windKmh(d.gustsKmh), Fmt.windDir(d.windDirDeg).ifEmpty { null }))
-        add(Triple(UiText.VISIBILITY, Fmt.visibility(d.visibilityM), null))
-        add(Triple(UiText.FREEZING_LEVEL, Fmt.meters(d.freezingLevelM), null))
-        add(Triple(UiText.SUNSHINE, Fmt.duration(d.sunshineSecondsToday), null))
-        add(Triple(UiText.EVAPORATION, Fmt.mm(d.et0MmToday?.let { (it * 10).roundToInt() / 10.0 }), null))
-        add(Triple(UiText.SOIL_TEMP, Fmt.temp(d.soilTempC), null))
-        add(Triple(UiText.SOIL_MOISTURE, Fmt.percent(d.soilMoisture?.let { (it * 100).roundToInt() }), null))
+        // A tile only for values the model actually gives. Gusts, visibility, freezing level, sunshine, evaporation
+        // and soil are not in the current model; older caches may still carry them, so each stays conditional.
+        if (d.uvIndex != null || d.uvMaxToday != null) {
+            val uvSub = listOfNotNull(UiText.UV_CLEAR_SKY, d.uvMaxToday?.let { UiText.UV_MAX + " " + Fmt.uv(it) + " · " + (UvBand.of(it)?.label ?: "") })
+            add(Triple(UiText.UV, Fmt.uv(d.uvIndex), uvSub.joinToString(" · ")))
+        }
+        if (d.dewPointC != null) add(Triple(UiText.DEW_POINT, Fmt.temp(d.dewPointC), null))
+        if (d.pressureHpa != null) add(Triple(UiText.PRESSURE, Fmt.hpa(d.pressureHpa), null))
+        if (d.gustsKmh != null) add(Triple(UiText.GUSTS, Fmt.windKmh(d.gustsKmh), Fmt.windDir(d.windDirDeg).ifEmpty { null }))
+        if (d.visibilityM != null) add(Triple(UiText.VISIBILITY, Fmt.visibility(d.visibilityM), null))
+        if (d.freezingLevelM != null) add(Triple(UiText.FREEZING_LEVEL, Fmt.meters(d.freezingLevelM), null))
+        if (d.sunshineSecondsToday != null) add(Triple(UiText.SUNSHINE, Fmt.duration(d.sunshineSecondsToday), null))
+        val et0 = d.et0MmToday
+        if (et0 != null) add(Triple(UiText.EVAPORATION, Fmt.mm((et0 * 10).roundToInt() / 10.0), null))
+        if (d.soilTempC != null) add(Triple(UiText.SOIL_TEMP, Fmt.temp(d.soilTempC), null))
+        val soil = d.soilMoisture
+        if (soil != null) add(Triple(UiText.SOIL_MOISTURE, Fmt.percent((soil * 100).roundToInt()), null))
     }
     Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items.chunked(2).forEachIndexed { row, pair ->

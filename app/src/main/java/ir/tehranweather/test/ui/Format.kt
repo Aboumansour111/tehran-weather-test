@@ -67,6 +67,7 @@ object UiText {
     const val CLOUD_HIGH = "ابر بالا"
     const val THUNDER_RISK = "خطر رعدوبرق"
     const val UV = "شاخص فرابنفش"
+    const val UV_CLEAR_SKY = "در آسمان صاف"
     const val UV_MAX = "بیشینهٔ امروز"
     const val DEW_POINT = "نقطهٔ شبنم"
     const val PRESSURE = "فشار هوا"
@@ -129,7 +130,7 @@ object UiText {
         STATIONS, SEARCH_HINT, FAVORITES, NOT_FOUND, ABOUT, TODAY, NOW, CHANCE, PRECIP, HOURLY_PRECIP, HOURLY_PROB, NO_RAIN_48H, INSTALL_LABEL, SNOW, MM, CM,
         MENU, COLDEST_NOW, WARMEST_NOW, UPDATED_AT, MODEL_ESTIMATE_NOTE, RELOAD, EXTREMES_LOADING, EXTREMES_ERROR,
         EXTREMES_REFRESH_FAILED, STATION_WORD,
-        DETAILS, MAP, LAYER_CLOUD, LAYER_PRECIP, LAYER_THUNDER, CLOUDS, CLOUD_LOW, CLOUD_MID, CLOUD_HIGH, THUNDER_RISK, UV, UV_MAX,
+        DETAILS, MAP, LAYER_CLOUD, LAYER_PRECIP, LAYER_THUNDER, CLOUDS, CLOUD_LOW, CLOUD_MID, CLOUD_HIGH, THUNDER_RISK, UV, UV_CLEAR_SKY, UV_MAX,
         DEW_POINT, PRESSURE, GUSTS, FREEZING_LEVEL, SUNSHINE, EVAPORATION, SOIL_TEMP, SOIL_MOISTURE, AIR_QUALITY, AQI, PM25,
         PM10, OZONE, NO2, SO2, CO, NEXT_24H, DETAILS_LOADING, DETAILS_ERROR, NO_COORDS, MODEL_NOTE, MAP_HINT, RESET_ZOOM, NO_CLOUD,
         LEVEL_LOW, LEVEL_MID, LEVEL_HIGH, CLOUD_FULL, NO_PRECIP, NO_THUNDER,
@@ -283,6 +284,20 @@ object Fmt {
     fun uv(v: Double?): String = if (v == null) "–" else decimal1(v)
 
     fun hour(h: Int): String = Digits.toPersian(String.format(java.util.Locale.US, "%02d", h))
+
+    /** Per-hour rain line: the probability when a source gives one, else the amount when it rains, else empty (never "0%"). */
+    fun hourRainLabel(probability: Int?, mm: Double?): String = when {
+        probability != null -> percent(probability)
+        mm != null && mm >= 0.05 -> decimal1(mm)
+        else -> ""
+    }
+
+    /** Label for a local ISO time "2026-12-10T13:30": "۱۳" on the hour, "۱۳:۳۰" otherwise (model steps fall on :30 in Tehran). */
+    fun hourOf(isoLocal: String): String {
+        val hm = isoLocal.substringAfter('T', "").take(5)
+        if (hm.length < 5) return "–"
+        return Digits.toPersian(if (hm.endsWith(":00")) hm.take(2) else hm)
+    }
 
     fun clock(hhmm: String?): String = if (hhmm.isNullOrBlank()) "–" else Digits.toPersian(hhmm.take(5))
 
