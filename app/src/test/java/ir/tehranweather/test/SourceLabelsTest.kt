@@ -17,7 +17,8 @@ class SourceLabelsTest {
         assertEquals("هواشناسی ایران", ForecastSource.IRIMO.label)
         assertEquals("هواشناسی ایران", UiText.SOURCE_IRIMO)
         assertEquals("مقایسه", UiText.COMPARE)
-        assertFalse(UiText.all.any { it.contains("سازمان") })
+        // Only the two observation notes name the organisation; source labels stay "هواشناسی ایران".
+        assertFalse(UiText.all.filter { it != UiText.OBSERVED_NOTE && it != UiText.MAP_SOURCE_NOTE }.any { it.contains("سازمان") })
         assertEquals("مدل خارجی", ForecastSource.MODEL.label)
         assertEquals("مدل خارجی", UiText.SOURCE_MODEL)
         assertFalse(UiText.all.any { it.contains("منبع:") })
@@ -47,7 +48,8 @@ class SourceLabelsTest {
         val files = ui.listFiles()!!.filter { it.name.endsWith(".kt") && it.name != "AboutScreen.kt" }
         assertTrue(files.size >= 5)
         files.forEach { f -> assertFalse(f.name, f.readText().contains("Open-Meteo", ignoreCase = true)) }
-        assertTrue(File(ui, "AboutScreen.kt").readText().contains("Open-Meteo.com"))
+        // 0.8.9: Open-Meteo is no longer used, so About no longer credits it.
+        assertFalse(File(ui, "AboutScreen.kt").readText().contains("Open-Meteo", ignoreCase = true))
     }
 
     @Test fun persianNumbersAndSky() {

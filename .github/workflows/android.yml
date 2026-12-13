@@ -36,11 +36,6 @@ jobs:
             if [ -s "metapi_$ep.json" ]; then echo "bytes=$(wc -c < metapi_$ep.json)"; head -c 400 "metapi_$ep.json"; echo; fi
           done
           exit 0
-      - name: Probe Open-Meteo from the runner (informational)
-        continue-on-error: true
-        run: |
-          curl -sS -m 25 -o /dev/null -w "open-meteo http_code=%{http_code} time=%{time_total}s\n" \
-            "https://api.open-meteo.com/v1/forecast?latitude=35.6892&longitude=51.3890&current=temperature_2m&timezone=Asia%2FTehran" || true
       - name: Restore the fixed signing key
         env:
           KS_B64: ${{ secrets.OROSI_KEYSTORE_B64 }}

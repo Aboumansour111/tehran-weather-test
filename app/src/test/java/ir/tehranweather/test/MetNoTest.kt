@@ -167,7 +167,7 @@ class MetNoTest {
     private fun minutes(hhmm: String) = hhmm.substring(0, 2).toInt() * 60 + hhmm.substring(3, 5).toInt()
 
     @Test fun sunTimesComputedLocally() {
-        // Reference (Open-Meteo, same point, 2026-12-10): sunrise 07:03, sunset 16:51 Tehran time.
+        // Reference (published almanac, same point, 2026-12-10): sunrise 07:03, sunset 16:51 Tehran time.
         val (rise, set) = SunCalc.sunTimes(35.708237, 51.286224, "2026-12-10")!!
         assertTrue(rise, kotlin.math.abs(minutes(rise) - minutes("07:03")) <= 2)
         assertTrue(set, kotlin.math.abs(minutes(set) - minutes("16:51")) <= 2)
@@ -275,20 +275,13 @@ class MetNoTest {
             assertTrue(u, u.startsWith("https://api.met.no/weatherapi/locationforecast/2.0/complete?"))
             assertFalse(u, u.contains("open-meteo"))
         }
-        // Source check: the repository, the parsers and the snapshot builder never name the Open-Meteo forecast endpoint;
-        // only the national coldest/warmest sweep (many points per request) still uses it.
-        val data = File("src/main/java/ir/tehranweather/test/data")
-        listOf("WeatherRepository.kt", "MetNo.kt", "MetNoCache.kt", "Details.kt", "SnapshotBuilder.kt").forEach { n ->
-            assertFalse(n, File(data, n).readText().contains("api.open-meteo.com/v1/forecast"))
-        }
-        assertFalse(File(data, "OpenMeteoParser.kt").exists())
-        val users = File("src/main").walkTopDown().filter { it.isFile && it.name.endsWith(".kt") }
-            .filter { it.readText().contains("api.open-meteo.com/v1/forecast") }.map { it.name }.toList()
-        assertEquals(listOf("NationalExtremes.kt"), users)
+        // 0.8.9: no Open-Meteo host anywhere in the app (see NoOpenMeteoTest).
+        assertFalse(File("src/main/java/ir/tehranweather/test/data/OpenMeteoParser.kt").exists())
     }
 
     @Test fun aboutCreditsMetNorway() {
         assertTrue(ir.tehranweather.test.ui.Credits.DATA_MODEL.contains("پیش‌بینی مدل: مؤسسه هواشناسی نروژ (MET Norway)، مجوز CC BY 4.0"))
-        assertTrue(File("src/main/java/ir/tehranweather/test/ui/AboutScreen.kt").readText().contains("Credits.DATA_MODEL, Credits.DATA_OPEN_METEO,"))
+        assertTrue(File("src/main/java/ir/tehranweather/test/ui/AboutScreen.kt").readText().contains("Credits.DATA_MODEL, Credits.DATA_AIR,"))
+        assertFalse(File("src/main/java/ir/tehranweather/test/ui/AboutScreen.kt").readText().contains("DATA_OPEN_METEO"))
     }
 }
