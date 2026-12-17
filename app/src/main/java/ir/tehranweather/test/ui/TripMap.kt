@@ -3,6 +3,8 @@ package ir.tehranweather.test.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.RectF
@@ -42,7 +44,6 @@ import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
-import org.osmdroid.views.overlay.TilesOverlay
 
 /**
  * Trip map: osmdroid + OpenStreetMap standard tiles (no API key, no Play Services).
@@ -78,6 +79,18 @@ internal fun weatherGlyph(code: Int?): String = when (code) {
     in 95..99 -> "⛈"
     else -> "☁"
 }
+
+/** Night mode: inverted, slightly dimmed tiles (the map stays readable next to the dark UI). */
+private val NIGHT_TILES = ColorMatrixColorFilter(
+    ColorMatrix(
+        floatArrayOf(
+            -0.85f, 0f, 0f, 0f, 235f,
+            0f, -0.85f, 0f, 0f, 235f,
+            0f, 0f, -0.85f, 0f, 245f,
+            0f, 0f, 0f, 1f, 0f,
+        ),
+    ),
+)
 
 private fun dp(ctx: Context, v: Float) = v * ctx.resources.displayMetrics.density
 
@@ -169,7 +182,7 @@ fun TripMap(
         }
     }
     LaunchedEffect(plan, origin, dest, p.night) {
-        map.overlayManager.tilesOverlay.setColorFilter(if (p.night) TilesOverlay.INVERTED_COLORS else null)
+        map.overlayManager.tilesOverlay.setColorFilter(if (p.night) NIGHT_TILES else null)
         map.overlays.clear()
         val pts = ArrayList<GeoPoint>()
         if (plan != null) {
