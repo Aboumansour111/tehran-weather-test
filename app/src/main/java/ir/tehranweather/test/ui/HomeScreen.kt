@@ -687,9 +687,16 @@ private fun Legend(color: Color, label: String) {
 internal fun dayCaption(irimo: IrimoDay?, model: DailyForecast?, source: ForecastSource?): String? {
     val modelCond = model?.weatherCode?.let(WeatherCodes::persian)
     return when (source) {
-        ForecastSource.IRIMO -> DayCaption.build(irimo?.condition, null, model?.precipSumMm, model?.snowfallSumCm)
+        // 0.10.1 bug fix: IRIMO's daily bulletin has no precipitation amount, so the IRIMO tab shows IRIMO's own
+        // wording only (0.10.0 wrongly appended the model's mm here).
+        ForecastSource.IRIMO -> DayCaption.build(irimo?.condition, null, null, null)
         ForecastSource.MODEL -> DayCaption.build(modelCond, model?.precipProbability, model?.precipSumMm, model?.snowfallSumCm)
-        null -> DayCaption.build(irimo?.condition ?: modelCond, model?.precipProbability, model?.precipSumMm, model?.snowfallSumCm)
+        // Compare: IRIMO's wording, then the model's amounts explicitly labelled with their source.
+        null -> {
+            val amounts = DayCaption.build(null, model?.precipProbability, model?.precipSumMm, model?.snowfallSumCm)
+                ?.takeIf { it.isNotBlank() }?.let { ForecastSource.MODEL.label + ": " + it }
+            listOfNotNull(irimo?.condition?.takeIf { it.isNotBlank() } ?: modelCond, amounts).joinToString(" · ").ifBlank { null }
+        }
     }
 }
 

@@ -71,10 +71,13 @@ class PrecipitationTest {
     @Test fun captionPerTab() {
         val irimo = IrimoDay("پنجشنبه", "ابری همراه با بارش باران", 4.0, 10.0, "2026-12-14")
         val model = DailyForecast("2026-12-14", 9.0, 3.0, 70, 61, precipSumMm = 4.2)
-        // IRIMO tab: IRIMO's own wording plus the amount, never the model's chance or name.
-        assertEquals("ابری همراه با بارش باران · ۴٫۲ میلی‌متر", dayCaption(irimo, model, ForecastSource.IRIMO))
+        // 0.10.1: IRIMO tab = IRIMO data only (IRIMO gives no amount): never the model's mm, chance or name.
+        assertEquals("ابری همراه با بارش باران", dayCaption(irimo, model, ForecastSource.IRIMO))
+        assertFalse(dayCaption(irimo, model, ForecastSource.IRIMO)!!.contains("میلی‌متر"))
         assertEquals("باران خفیف · ۷۰٪ · ۴٫۲ میلی‌متر", dayCaption(irimo, model, ForecastSource.MODEL))
-        assertEquals("ابری همراه با بارش باران · ۷۰٪ · ۴٫۲ میلی‌متر", dayCaption(irimo, model, null))
+        // Compare: model amounts are labelled with their source.
+        assertEquals("ابری همراه با بارش باران · مدل اروپا: ۷۰٪ · ۴٫۲ میلی‌متر", dayCaption(irimo, model, null))
+        assertEquals("ابری همراه با بارش باران", dayCaption(irimo, DailyForecast("2026-12-14", 9.0, 3.0, null, 1, precipSumMm = 0.0), null))
         assertEquals("ابری همراه با بارش باران", dayCaption(irimo, null, ForecastSource.IRIMO))
         listOf(ForecastSource.IRIMO, ForecastSource.MODEL, null).forEach { src ->
             val c = dayCaption(irimo, model, src)!!
