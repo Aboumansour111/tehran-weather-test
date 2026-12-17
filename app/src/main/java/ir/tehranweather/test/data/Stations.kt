@@ -18,6 +18,20 @@ data class Station(
     val provinceId: Int,
 ) {
     val province: String get() = Provinces.name(provinceId)
+
+    /** The name every screen shows: [nameFa] from the source unless [StationNames] overrides it for this id. */
+    val displayName: String get() = StationNames.display(id, nameFa)
+}
+
+/**
+ * Owner-approved display names keyed by station id. Only the shown name changes; the station's
+ * readings, coordinates, province and source name ([Station.nameFa]) stay exactly as the source sends them.
+ */
+object StationNames {
+    /** 99370: Firuzkuh GAW station, «آلودگی» in stationlist.php, «فیروز کوه-آلودگی زمینه جو» in public.json. */
+    private val OVERRIDES = mapOf("99370" to "فیروزکوه آلودگی")
+
+    fun display(id: String, sourceName: String): String = OVERRIDES[id] ?: sourceName
 }
 
 /** IRIMO ostan_id -> Persian province name (verified against public.json local_province, 2026-12-10). */
@@ -83,7 +97,7 @@ object StationParsers {
             val id = o.str("wmo_code") ?: continue
             out[id] = PublicReading(
                 stationId = id,
-                nameFa = normalize(o.str("local_station")),
+                nameFa = normalize(o.str("local_station"))?.let { StationNames.display(id, it) },
                 province = normalize(o.str("local_province")),
                 tempC = Digits.parseNumber(o.str("t")),
                 humidity = Digits.parseNumber(o.str("u")),
@@ -99,13 +113,13 @@ object StationParsers {
     fun search(stations: List<Station>, query: String): List<Station> {
         val q = key(query)
         if (q.isEmpty()) return stations
-        return stations.filter { key(it.nameFa).contains(q) || it.nameEn.lowercase().replace(" ", "").contains(q) || key(it.province).contains(q) }
+        return stations.filter { key(it.displayName).contains(q) || key(it.nameFa).contains(q) || it.nameEn.lowercase().replace(" ", "").contains(q) || key(it.province).contains(q) }
     }
 
     /** Provinces in Persian alphabetical order, stations sorted by name inside each. */
     fun groupByProvince(stations: List<Station>): List<Pair<String, List<Station>>> =
         stations.groupBy { it.province }
-            .map { (p, list) -> p to list.sortedBy { it.nameFa } }
+            .map { (p, list) -> p to list.sortedBy { it.displayName } }
             .sortedWith(compareBy({ it.second.first().provinceId == Provinces.OTHER }, { it.first }))
 
     private fun key(s: String): String =

@@ -198,7 +198,7 @@ private fun StationRow(st: Station, state: WeatherUiState, fav: Boolean, onSelec
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(st.nameFa, color = p.ink, style = MaterialTheme.typography.titleMedium)
+            Text(st.displayName, color = p.ink, style = MaterialTheme.typography.titleMedium)
             Text(st.nameEn, color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
         }
         if (reading?.tempC != null) {

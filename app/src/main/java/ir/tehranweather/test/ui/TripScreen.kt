@@ -229,7 +229,7 @@ private fun Summary(plan: TripPlan, modifier: Modifier) {
         } else {
             Text(TripText.HAZARDS, color = p.ink, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             TripHazard.entries.filter { it in hz }.forEach { h ->
-                val where = plan.stops.filter { h in it.hazards }.joinToString("، ") { it.station.nameFa }
+                val where = plan.stops.filter { h in it.hazards }.joinToString("، ") { it.station.displayName }
                 Text("⚠ " + h.label + ": " + where, color = HAZARD_RED, style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -266,7 +266,7 @@ private fun StopBody(s: TripStop, departMillis: Long) {
     val p = LocalOrsi.current
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(s.station.nameFa, color = p.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(s.station.displayName, color = p.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text(
                 TripText.km(s.alongKm) + " " + TripText.FROM_ORIGIN + " · " + etaLabel(s.etaMillis, departMillis),
                 color = p.inkDim, style = MaterialTheme.typography.labelMedium,
@@ -320,7 +320,7 @@ private fun StationPickerDialog(
     val p = LocalOrsi.current
     var query by rememberSaveable { mutableStateOf("") }
     val results = remember(stations, query) {
-        StationParsers.search(stations.filter { it.lat != null && it.lon != null }, query).sortedBy { it.nameFa }.take(120)
+        StationParsers.search(stations.filter { it.lat != null && it.lon != null }, query).sortedBy { it.displayName }.take(120)
     }
     Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.8f).clip(RoundedCornerShape(20.dp)).background(p.bg).imePadding().padding(12.dp)) {
@@ -354,7 +354,7 @@ private fun StationPickerDialog(
                 }
                 items(results, key = { it.id }) { st ->
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onPick(st) }.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        Text(st.nameFa, color = p.ink, style = MaterialTheme.typography.titleSmall)
+                        Text(st.displayName, color = p.ink, style = MaterialTheme.typography.titleSmall)
                         Text(st.province, color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
                     }
                 }

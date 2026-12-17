@@ -110,7 +110,7 @@ object ObservedRain {
                 val sorted = rows.sortedWith(
                     compareBy<RainStation> { it.mm == null }
                         .thenByDescending { it.mm ?: 0.0 }
-                        .thenBy { it.station.nameFa }
+                        .thenBy { it.station.displayName }
                         .thenBy { it.station.id },
                 )
                 val reported = rows.mapNotNull { it.mm }
@@ -140,7 +140,7 @@ object ObservedRain {
         }
         if (rows.isEmpty()) return RainRecordState.NoReports
         val wet = rows.filter { it.second > 0.0 }
-            .sortedWith(compareByDescending<Triple<Station, Double, Long?>> { it.second }.thenBy { it.first.nameFa }.thenBy { it.first.id })
+            .sortedWith(compareByDescending<Triple<Station, Double, Long?>> { it.second }.thenBy { it.first.displayName }.thenBy { it.first.id })
             .take(limit)
         if (wet.isEmpty()) return RainRecordState.NoRainToday
         var rank = 0

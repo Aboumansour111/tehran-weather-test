@@ -320,7 +320,7 @@ private fun TopBar(state: WeatherUiState, onOpenMenu: () -> Unit, onOpenStations
         IconButton(onClick = onOpenMenu) { Icon(Icons.Filled.Menu, contentDescription = UiText.MENU, tint = p.ink) }
         Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(onClick = onOpenStations).padding(vertical = 4.dp, horizontal = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(st?.nameFa ?: UiText.APP_NAME, color = p.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(st?.displayName ?: UiText.APP_NAME, color = p.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
                 Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = p.ink, modifier = Modifier.size(20.dp))
             }
             Text(Jalali.formatIsoDateWithYear(todayIsoTehran()), color = p.inkDim, style = MaterialTheme.typography.labelSmall)

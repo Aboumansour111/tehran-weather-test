@@ -173,7 +173,7 @@ private fun LeaderCard(r: RankedStation, kind: ExtremeKind, onSelect: (Station) 
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(r.station.nameFa, color = p.ink, style = MaterialTheme.typography.headlineSmall, maxLines = 2)
+                    Text(r.station.displayName, color = p.ink, style = MaterialTheme.typography.headlineSmall, maxLines = 2)
                     Text(r.station.province, color = p.inkDim, style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(4.dp))
                     Text(r.conditionFa ?: WeatherCodes.persian(r.weatherCode), color = p.inkDim, style = MaterialTheme.typography.labelMedium)
@@ -206,7 +206,7 @@ private fun RankRow(r: RankedStation, showDivider: Boolean, onSelect: (Station) 
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(r.station.nameFa, color = p.ink, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                Text(r.station.displayName, color = p.ink, style = MaterialTheme.typography.titleSmall, maxLines = 1)
                 Text(r.station.province, color = p.inkFaint, style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
             WeatherGlyph(

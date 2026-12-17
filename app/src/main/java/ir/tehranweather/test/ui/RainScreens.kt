@@ -198,12 +198,12 @@ private fun RainRow(s: RainStation, countryMax: Double, showDivider: Boolean, on
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .clickable { onSelect(s.station) }
-                .semantics(mergeDescendants = true) { contentDescription = s.station.nameFa + "، " + label }
+                .semantics(mergeDescendants = true) { contentDescription = s.station.displayName + "، " + label }
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(s.station.nameFa, color = p.ink, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                Text(s.station.displayName, color = p.ink, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                 val frac = if (s.mm != null && countryMax > 0) (s.mm / countryMax).toFloat().coerceIn(0f, 1f) else 0f
                 if (frac > 0f) {
                     Spacer(Modifier.height(4.dp))
@@ -287,7 +287,7 @@ private fun RecordLeader(r: RainRecord, onSelect: (Station) -> Unit) {
             .background(p.card)
             .clickable { onSelect(r.station) }
             .semantics(mergeDescendants = true) {
-                contentDescription = RainText.rank(r.rank) + "، " + r.station.nameFa + "، " + r.station.province + "، " + RainText.amount(r.mm)
+                contentDescription = RainText.rank(r.rank) + "، " + r.station.displayName + "، " + r.station.province + "، " + RainText.amount(r.mm)
             }
             .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
@@ -297,7 +297,7 @@ private fun RecordLeader(r: RainRecord, onSelect: (Station) -> Unit) {
             RankBadge(r.rank, 36)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(r.station.nameFa, color = p.ink, style = MaterialTheme.typography.headlineSmall, maxLines = 2)
+                Text(r.station.displayName, color = p.ink, style = MaterialTheme.typography.headlineSmall, maxLines = 2)
                 Text(r.station.province, color = p.inkDim, style = MaterialTheme.typography.bodyMedium)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -326,7 +326,7 @@ private fun RecordRow(r: RainRecord, showDivider: Boolean, onSelect: (Station) -
                 .clip(RoundedCornerShape(14.dp))
                 .clickable { onSelect(r.station) }
                 .semantics(mergeDescendants = true) {
-                    contentDescription = RainText.rank(r.rank) + "، " + r.station.nameFa + "، " + r.station.province + "، " + RainText.amount(r.mm)
+                    contentDescription = RainText.rank(r.rank) + "، " + r.station.displayName + "، " + r.station.province + "، " + RainText.amount(r.mm)
                 }
                 .padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -334,7 +334,7 @@ private fun RecordRow(r: RainRecord, showDivider: Boolean, onSelect: (Station) -
             RankBadge(r.rank, 28)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(r.station.nameFa, color = p.ink, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                Text(r.station.displayName, color = p.ink, style = MaterialTheme.typography.titleSmall, maxLines = 1)
                 Text(r.station.province, color = p.inkDim, style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
             Text(RainText.amount(r.mm), color = p.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)

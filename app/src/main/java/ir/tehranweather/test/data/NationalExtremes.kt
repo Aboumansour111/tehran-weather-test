@@ -175,7 +175,7 @@ object NationalExtremes {
         val rows = result.readings.mapNotNull { r -> byId[r.stationId]?.let { it to r } }
         val byTemp = compareBy<Pair<Station, StationTemp>> { it.second.tempC }
         val tempOrder = if (kind == ExtremeKind.COLDEST) byTemp else byTemp.reversed()
-        val order = tempOrder.thenBy { it.first.nameFa }.thenBy { it.first.id }
+        val order = tempOrder.thenBy { it.first.displayName }.thenBy { it.first.id }
         return rows.sortedWith(order).take(limit).mapIndexed { i, (st, r) -> RankedStation(i + 1, st, r.tempC, r.weatherCode, r.conditionFa) }
     }
 

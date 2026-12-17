@@ -146,7 +146,7 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
                     if (near == null) TripText.NO_NEARBY
                     else {
                         selectStation(near.first)
-                        TripText.nearest(near.first.nameFa, near.second)
+                        TripText.nearest(near.first.displayName, near.second)
                     }
                 }
                 DeviceLocation.Result.NoPermission -> TripText.LOCATION_DENIED
@@ -169,7 +169,7 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun endpointOf(st: Station): TripEndpoint? {
         val c = Geo.coordsOf(st) ?: return null
-        return TripEndpoint(st.nameFa, c, stationId = st.id)
+        return TripEndpoint(st.displayName, c, stationId = st.id)
     }
 
     fun setTripOrigin(st: Station) = _state.update { it.copy(trip = it.trip.copy(origin = endpointOf(st), plan = null, error = null)) }
