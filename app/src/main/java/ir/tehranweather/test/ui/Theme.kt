@@ -57,11 +57,15 @@ data class Orsi(
     val hairline get() = ink.copy(alpha = 0.08f)
     val track get() = ink.copy(alpha = 0.12f)
     /** Text on a selected (pane[0]) pill. */
-    val onPane get() = if (night) Color.White else Color(0xFF1D2230)
+    val onPane get() = if (night) Color.White else Color(0xFF2A1E17)
+    /** Walnut lattice (gereh) frame colour. */
+    val wood get() = if (night) Pane.WOOD_NIGHT else Pane.WOOD
 
     companion object {
-        private val dayPanes = listOf(Color(0xFFF6C65B), Color(0xFFE8735A), Color(0xFF6CB4C9), Color(0xFF8DC07A))
-        private val nightPanes = listOf(Color(0xFF2B3A67), Color(0xFF3D2F5B), Color(0xFF1F4C5A), Color(0xFF5B3A2E))
+        // 0.10.1: the four glasses of an orosi — amber, madder red, cobalt, emerald — as light through them by day
+        // and as deep glass at night (white text on night panes and dark ink on day panes both pass WCAG AA).
+        private val dayPanes = listOf(Color(0xFFF0B54A), Color(0xFFD9645E), Color(0xFF5B8ED1), Color(0xFF4FA382))
+        private val nightPanes = listOf(Color(0xFF2F4F86), Color(0xFF7E2A33), Color(0xFF1C5E4A), Color(0xFF7A5420))
 
         fun of(night: Boolean, sky: Sky = Sky.CLEAR): Orsi {
             val base = if (night) nightPanes else dayPanes
@@ -75,11 +79,11 @@ data class Orsi(
             }
             val panes = if (amount == 0f) base else base.map { lerp(it, tint, amount) }
             return if (night) Orsi(
-                night = true, bg = Color(0xFF101826), ink = Color(0xFFF4EFE6), card = Color(0xFF18233A),
-                panes = panes, warm = Color(0xFFF0956E), cool = Color(0xFF7CC8DC), curveFill = Color(0xFFF0956E),
+                night = true, bg = Color(0xFF15121A), ink = Color(0xFFF3EADB), card = Color(0xFF211B22),
+                panes = panes, warm = Pane.RED_LIGHT, cool = Pane.COBALT_LIGHT, curveFill = Pane.AMBER_LIGHT,
             ) else Orsi(
-                night = false, bg = Color(0xFFFBF7F0), ink = Color(0xFF1D2230), card = Color(0xFFFFFFFF),
-                panes = panes, warm = Color(0xFFE8735A), cool = Color(0xFF6CB4C9), curveFill = Color(0xFFF6C65B),
+                night = false, bg = Color(0xFFF5EFE4), ink = Color(0xFF2A1E17), card = Color(0xFFFFFCF6),
+                panes = panes, warm = Pane.RED, cool = Pane.COBALT, curveFill = Pane.AMBER,
             )
         }
     }

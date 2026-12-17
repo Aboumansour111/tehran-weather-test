@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -123,7 +124,7 @@ fun OrsiCard(modifier: Modifier = Modifier, padding: Int = 14, content: @Composa
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
             .background(p.card)
-            .border(BorderStroke(1.dp, p.hairline), RoundedCornerShape(22.dp))
+            .border(BorderStroke(1.dp, p.wood.copy(alpha = if (p.night) 0.30f else 0.16f)), RoundedCornerShape(22.dp))
             .padding(horizontal = padding.dp, vertical = 12.dp),
         content = content,
     )
@@ -134,8 +135,9 @@ private fun CardTitle(text: String) {
     val p = LocalOrsi.current
     Text(
         text, color = p.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
-        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
     )
+    LatticeRule(Modifier.padding(bottom = 8.dp))
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -319,12 +321,29 @@ private fun DrawScope.drawOrsiWindow(p: Orsi, sky: Sky, day: Boolean, glow: Floa
         }
         drawPath(lobe, p.panes[i % 4].copy(alpha = 0.9f))
     }
-    // 3×4 grid of coloured panes
+    // 3×4 grid of stained-glass panes; each is lit from above (light passing through), 0.10.1
     for (r in 0 until 3) for (c in 0 until 4) {
-        drawRoundRect(
-            p.panes[(r + c) % 4].copy(alpha = if (p.night) 0.86f else 0.9f),
-            topLeft = o(18f + c * 82f, 108f + r * 70f), size = Size(76f * k, 64f * k), cornerRadius = CornerRadius(3f * k),
+        val col = p.panes[(r * 3 + c) % 4]
+        val top = o(18f + c * 82f, 108f + r * 70f)
+        drawRect(
+            Brush.verticalGradient(
+                listOf(col.copy(alpha = if (p.night) 0.78f else 0.72f), col.copy(alpha = if (p.night) 0.95f else 0.92f)),
+                startY = top.y, endY = top.y + 64f * k,
+            ),
+            topLeft = top, size = Size(76f * k, 64f * k),
         )
+    }
+    // Coloured light: warm amber on clear days, pale on overcast, cool lapis glow at night.
+    run {
+        val overcastLight = sky == Sky.CLOUDY || sky == Sky.RAIN || sky == Sky.STORM || sky == Sky.SNOW || sky == Sky.FOG || sky == Sky.DUST
+        val light = when {
+            !day -> Pane.COBALT_LIGHT.copy(alpha = 0.22f * glow)
+            overcastLight -> Color.White.copy(alpha = 0.20f)
+            else -> Color(0xFFFFE7B0).copy(alpha = 0.42f * glow)
+        }
+        clipPath(outline) {
+            drawRect(Brush.radialGradient(listOf(light, Color.Transparent), o(270f, 150f), 230f * k), size = size)
+        }
     }
     // Sun or moon behind the glass
     val overcast = sky == Sky.CLOUDY || sky == Sky.RAIN || sky == Sky.STORM || sky == Sky.SNOW || sky == Sky.FOG
@@ -352,9 +371,22 @@ private fun DrawScope.drawOrsiWindow(p: Orsi, sky: Sky, day: Boolean, glow: Floa
         }
         else -> {}
     }
+    // Walnut lattice (gereh): mullions between the panes with a khatam star at every joint
+    val wood = p.wood
+    for (c in 0..4) {
+        val x = 15f + c * 82f
+        drawLine(wood, o(x, 104f), o(x, 318f), 5f * k)
+    }
+    for (r in 0..3) {
+        val y = 105f + r * 70f
+        drawLine(wood, o(14f, y), o(344f, y), 5f * k)
+    }
+    for (c in 1..3) for (r in 1..2) {
+        drawKhatam(o(15f + c * 82f, 105f + r * 70f), 9f * k, wood, 2.2f * k, fill = p.panes[(c + r) % 4])
+    }
     // Frame and sill
-    drawPath(outline, p.ink, style = Stroke(3f * k))
-    drawRect(p.ink, topLeft = o(10f, 318f), size = Size(338f * k, 12f * k))
+    drawPath(outline, wood, style = Stroke(6f * k))
+    drawRect(wood, topLeft = o(6f, 316f), size = Size(346f * k, 14f * k))
 }
 
 @Composable

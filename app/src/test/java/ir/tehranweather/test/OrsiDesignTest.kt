@@ -14,17 +14,36 @@ import java.io.File
 class OrsiDesignTest {
     @Test fun dayAndNightPalettesMatchMockup() {
         val d = Orsi.of(night = false)
-        assertEquals(Color(0xFFFBF7F0), d.bg)
-        assertEquals(Color(0xFF1D2230), d.ink)
-        assertEquals(Color(0xFFFFFFFF), d.card)
-        assertEquals(listOf(Color(0xFFF6C65B), Color(0xFFE8735A), Color(0xFF6CB4C9), Color(0xFF8DC07A)), d.panes)
-        val n = Orsi.of(night = true)
-        assertEquals(Color(0xFF101826), n.bg)
-        assertEquals(Color(0xFFF4EFE6), n.ink)
-        assertEquals(Color(0xFF18233A), n.card)
-        assertEquals(listOf(Color(0xFF2B3A67), Color(0xFF3D2F5B), Color(0xFF1F4C5A), Color(0xFF5B3A2E)), n.panes)
-        assertEquals(Color(0xFFF0956E), n.warm)
-        assertEquals(Color(0xFF7CC8DC), n.cool)
+        // 0.10.1 «اُرسی» identity: plaster day, walnut-ink night, amber / madder / cobalt / emerald glass.
+        assertEquals(Color(0xFFF5EFE4), d.bg)
+        assertEquals(Color(0xFF2A1E17), d.ink)
+        assertEquals(Color(0xFFFFFCF6), d.card)
+        assertEquals(listOf(Color(0xFFF0B54A), Color(0xFFD9645E), Color(0xFF5B8ED1), Color(0xFF4FA382)), d.panes)
+        assertEquals(Color(0xFF15121A), n.bg)
+        assertEquals(Color(0xFFF3EADB), n.ink)
+        assertEquals(Color(0xFF211B22), n.card)
+        assertEquals(listOf(Color(0xFF2F4F86), Color(0xFF7E2A33), Color(0xFF1C5E4A), Color(0xFF7A5420)), n.panes)
+        assertEquals(ir.tehranweather.test.ui.Pane.RED_LIGHT, n.warm)
+        assertEquals(ir.tehranweather.test.ui.Pane.COBALT_LIGHT, n.cool)
+    }
+
+    private fun lum(c: Color): Double {
+        fun ch(v: Float) = if (v <= 0.03928f) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4)
+        return 0.2126 * ch(c.red) + 0.7152 * ch(c.green) + 0.0722 * ch(c.blue)
+    }
+    private fun contrast(a: Color, b: Color): Double { val x = lum(a); val y = lum(b); return (maxOf(x, y) + 0.05) / (minOf(x, y) + 0.05) }
+
+    /** WCAG AA (4.5:1) for text and accents on paper/card, and for the pill text on the selected pane. */
+    @Test fun paletteMeetsWcagAa() {
+        listOf(false, true).forEach { night ->
+            val o = ir.tehranweather.test.ui.Orsi.of(night)
+            listOf(o.bg, o.card).forEach { bg ->
+                assertTrue("ink $night", contrast(o.ink, bg) >= 4.5)
+                assertTrue("warm $night", contrast(o.warm, bg) >= 4.5)
+                assertTrue("cool $night", contrast(o.cool, bg) >= 4.5)
+            }
+            assertTrue("onPane $night", contrast(o.onPane, o.panes[0]) >= 4.5)
+        }
     }
 
     @Test fun weatherTintsPanesButNotPaperOrInk() {

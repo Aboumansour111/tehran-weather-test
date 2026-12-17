@@ -271,7 +271,7 @@ private fun StopBody(s: TripStop, departMillis: Long) {
             Column(Modifier.weight(1f)) {
                 Text(TripText.NOW + if (s.nowObserved) " · " + TripText.OBSERVED else "", color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
                 Text(
-                    weatherGlyph(s.nowCode) + " " + Fmt.temp(s.nowTempC) + (s.nowCode?.let { " · " + WeatherCodes.persian(it) } ?: ""),
+                    Fmt.temp(s.nowTempC) + (s.nowCode?.let { " · " + WeatherCodes.persian(it) } ?: ""),
                     color = p.ink, style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -279,7 +279,7 @@ private fun StopBody(s: TripStop, departMillis: Long) {
                 Text(TripText.AT_ARRIVAL, color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
                 if (s.hasForecast) {
                     Text(
-                        weatherGlyph(s.etaCode) + " " + Fmt.temp(s.etaTempC) + (s.etaCode?.let { " · " + WeatherCodes.persian(it) } ?: ""),
+                        Fmt.temp(s.etaTempC) + (s.etaCode?.let { " · " + WeatherCodes.persian(it) } ?: ""),
                         color = p.ink, style = MaterialTheme.typography.bodyMedium,
                     )
                     val extra = listOfNotNull(
