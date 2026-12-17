@@ -27,7 +27,9 @@ class PrecipitationTest {
         assertEquals(48, d.hourly.size)
         assertEquals(0.0, d.daily[0].precipSumMm!!, 0.001)
         assertEquals(1.0, d.daily[1].precipSumMm!!, 0.001)
-        assertEquals(15.3, d.daily[4].precipSumMm!!, 0.001)
+        // 0.12.0: the 21:30–03:30 period is split across midnight (was 15.3 here and 1.7 on the next day).
+        assertEquals(13.6, d.daily[4].precipSumMm!!, 0.001)
+        assertEquals(3.4, d.daily[5].precipSumMm!!, 0.001)
         assertTrue(d.daily.all { it.snowfallSumCm == null && it.precipProbability == null })
         assertEquals(0.0, d.hourly[0].precipMm!!, 0.001)
     }

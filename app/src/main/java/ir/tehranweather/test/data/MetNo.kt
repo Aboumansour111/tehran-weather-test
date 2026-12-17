@@ -223,9 +223,17 @@ object MetNo {
                 s.precip6 != null -> s.precip6 to 6 * HOUR_MS
                 else -> return@forEachIndexed
             }
-            val d = localDate(s.t)
-            out[d] = (out[d] ?: 0.0) + amount
-            coveredUntil = s.t + span
+            // 0.12.0: a period that crosses local midnight is split by the hours on each side
+            // (before, a 21:30–03:30 six-hour amount went whole to the day it started).
+            var from = s.t
+            val end = s.t + span
+            while (from < end) {
+                val to = minOf(end, nextLocalMidnight(from))
+                val d = localDate(from)
+                out[d] = (out[d] ?: 0.0) + amount * (to - from).toDouble() / span
+                from = to
+            }
+            coveredUntil = end
         }
         return out
     }
@@ -301,6 +309,16 @@ object MetNo {
     }
 
     fun localIso(t: Long): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US).apply { timeZone = TEHRAN }.format(Date(t))
+    /** First Tehran midnight strictly after [t]. */
+    internal fun nextLocalMidnight(t: Long): Long {
+        val c = java.util.Calendar.getInstance(TEHRAN).apply {
+            timeInMillis = t
+            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            add(java.util.Calendar.DAY_OF_MONTH, 1)
+        }
+        return c.timeInMillis
+    }
     fun localDate(t: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TEHRAN }.format(Date(t))
     private fun localHour(t: Long): Int = localMinutes(t) / 60
     private fun localMinutes(t: Long): Int {

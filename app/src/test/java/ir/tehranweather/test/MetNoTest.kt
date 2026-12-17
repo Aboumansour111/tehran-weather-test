@@ -95,8 +95,18 @@ class MetNoTest {
             MetNo.Step(t0 + 14 * h, precip6 = 1.0),
         )
         val p = MetNo.precipByDay(steps)
-        assertEquals(1.0, p["2026-12-14"]!!, 1e-9)
-        assertEquals(2.0 + 4.0 + 3.0 + 1.0, p["2026-12-15"]!!, 1e-9) // the hourly steps' 6-hour sums (9.0) are never added
+        // 0.12.0: the 23:30–00:30 hour is split half and half across midnight.
+        assertEquals(0.5, p["2026-12-14"]!!, 1e-9)
+        assertEquals(0.5 + 2.0 + 4.0 + 3.0 + 1.0, p["2026-12-15"]!!, 1e-9) // the hourly steps' 6-hour sums (9.0) are never added
+    }
+
+    @Test fun sixHourPeriodAcrossMidnightIsSplitByHours() {
+        val h = 3_600_000L
+        val t0 = MetNo.parseUtc("Mon 2026-12-14 9:30 PM (UTC+03:30)")!! // 21:30 Tehran, period ends 03:30
+        val p = MetNo.precipByDay(listOf(MetNo.Step(t0, precip6 = 6.0), MetNo.Step(t0 + 6 * h, precip6 = 0.0)))
+        assertEquals(6.0 * 2.5 / 6, p["2026-12-14"]!!, 1e-9)
+        assertEquals(6.0 * 3.5 / 6, p["2026-12-15"]!!, 1e-9)
+        assertEquals(6.0, p.values.sum(), 1e-9) // nothing lost or counted twice
     }
 
     @Test fun badBodies() {
