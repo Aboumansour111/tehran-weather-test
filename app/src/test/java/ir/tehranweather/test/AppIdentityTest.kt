@@ -19,8 +19,8 @@ class AppIdentityTest {
         val gradle = File("build.gradle.kts").readText()
         assertTrue(gradle.contains("applicationId = \"ir.orsi.weather\""))
         assertTrue(gradle.contains("namespace = \"ir.tehranweather.test\""))
-        assertTrue(gradle.contains("versionName = \"0.11.0\""))
-        assertTrue(gradle.contains("versionCode = 27"))
+        assertTrue(gradle.contains("versionName = \"0.12.0\""))
+        assertTrue(gradle.contains("versionCode = 28"))
         assertTrue(gradle.contains("minSdk = 24"))
     }
 
