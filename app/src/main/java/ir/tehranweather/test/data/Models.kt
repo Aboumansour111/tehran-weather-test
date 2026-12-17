@@ -74,7 +74,7 @@ data class ModelData(
 /** Which forecast the user is looking at. Labels are shown verbatim in the UI. */
 enum class ForecastSource(val label: String) {
     IRIMO("هواشناسی ایران"),
-    MODEL("مدل خارجی"),
+    MODEL("مدل اروپا"),
 }
 
 /** One day with both forecasts side by side (either may be missing). */

@@ -19,8 +19,8 @@ class SourceLabelsTest {
         assertEquals("مقایسه", UiText.COMPARE)
         // Only the two observation notes name the organisation; source labels stay "هواشناسی ایران".
         assertFalse(UiText.all.filter { it != UiText.OBSERVED_NOTE && it != UiText.MAP_SOURCE_NOTE }.any { it.contains("سازمان") })
-        assertEquals("مدل خارجی", ForecastSource.MODEL.label)
-        assertEquals("مدل خارجی", UiText.SOURCE_MODEL)
+        assertEquals("مدل اروپا", ForecastSource.MODEL.label)
+        assertEquals("مدل اروپا", UiText.SOURCE_MODEL)
         assertFalse(UiText.all.any { it.contains("منبع:") })
     }
 

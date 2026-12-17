@@ -36,7 +36,7 @@ import ir.tehranweather.test.data.Sky
 /** Credits and licenses. The only screen that may name the model providers (CC BY 4.0 attribution). */
 object Credits {
     const val DATA_IRIMO = "دمای فعلی، وضعیت جوی، «پیش‌بینی هواشناسی ایران» و دیدبانی ایستگاه‌ها در صفحه‌های سردترین و گرم‌ترین و نقشه از سامانه عمومی سازمان هواشناسی کشور (webapp.irimo.ir) دریافت می‌شود."
-    const val DATA_MODEL = "پیش‌بینی مدل: مؤسسه هواشناسی نروژ (MET Norway)، مجوز CC BY 4.0. «مدل خارجی»، نمودار ساعتی، پیش‌بینی روزانه و جزئیات بیشتر از این منبع است (Data from MET Norway, api.met.no)."
+    const val DATA_MODEL = "پیش‌بینی مدل: مؤسسه هواشناسی نروژ (MET Norway)، مجوز CC BY 4.0. «مدل اروپا» (برای ایران بر پایهٔ مدل مرکز اروپایی پیش‌بینی میان‌مدت، ECMWF)، نمودار ساعتی، پیش‌بینی روزانه و جزئیات بیشتر از این منبع است (Data from MET Norway, api.met.no)."
     const val DATA_AIR = "داده کیفیت هوا: سامانه پایش کیفی هوای کشور، سازمان حفاظت محیط زیست (aqms.doe.ir)"
     const val BOUNDARIES = "مرزهای استانی: geoBoundaries (ODbL)"
     const val FONTS = "قلم‌ها: وزیرمتن (Vazirmatn، صابر راستی‌کردار) و لاله‌زار (Lalezar، برنا ایزدپناه) — هر دو با مجوز SIL Open Font License 1.1."
