@@ -102,7 +102,7 @@ class MetNoTest {
 
     @Test fun sixHourPeriodAcrossMidnightIsSplitByHours() {
         val h = 3_600_000L
-        val t0 = MetNo.parseUtc("Mon 2026-12-14 9:30 PM (UTC+03:30)")!! // 21:30 Tehran, period ends 03:30
+        val t0 = MetNo.parseUtc("2026-12-14" + "T18:00:00Z")!! // 21:30 Tehran, period ends 03:30
         val p = MetNo.precipByDay(listOf(MetNo.Step(t0, precip6 = 6.0), MetNo.Step(t0 + 6 * h, precip6 = 0.0)))
         assertEquals(6.0 * 2.5 / 6, p["2026-12-14"]!!, 1e-9)
         assertEquals(6.0 * 3.5 / 6, p["2026-12-15"]!!, 1e-9)
