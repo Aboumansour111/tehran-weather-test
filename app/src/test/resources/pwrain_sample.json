@@ -1,0 +1,38 @@
+[
+ {
+  "amount": 19,
+  "city": "جویبار",
+  "province": "مازندران",
+  "timestamp": 1797132600000
+ },
+ {
+  "amount": 2,
+  "city": "خدابنده",
+  "province": "زنجان",
+  "timestamp": 1797132600000
+ },
+ {
+  "amount": 0.2,
+  "city": "کلاردشت",
+  "province": "مازندران",
+  "timestamp": 1797132600000
+ },
+ {
+  "amount": 0.1,
+  "city": "حميل",
+  "province": "کرمانشاه",
+  "timestamp": 1797132600000
+ },
+ {
+  "amount": 0.1,
+  "city": "صحنه",
+  "province": "کرمانشاه",
+  "timestamp": 1797129000000
+ },
+ {
+  "amount": 0.1,
+  "city": "فیروز کوه-آلودگی زمینه جو",
+  "province": "تهران",
+  "timestamp": 1797132600000
+ }
+]
