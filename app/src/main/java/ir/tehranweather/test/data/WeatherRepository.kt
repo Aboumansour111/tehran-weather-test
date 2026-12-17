@@ -99,6 +99,34 @@ class WeatherRepository(private val context: Context) {
         MetNoResponse(code = 0)
     }
 
+    // ---- trip mode (0.10.0): road route from the OSRM demo server, model steps per station ----
+
+    private val osrmUserAgent = Osrm.userAgent(BuildConfig.VERSION_NAME)
+    private val routeCache = HashMap<String, TripRoute>()
+
+    /**
+     * Driving route from OSRM (one request per origin/destination pair, kept in memory for the session).
+     * Any failure (offline, busy demo server, no route) falls back to the straight-line estimate.
+     */
+    suspend fun route(o: LatLon, d: LatLon): TripRoute = withContext(Dispatchers.IO) {
+        val url = Osrm.url(o, d)
+        synchronized(routeCache) { routeCache[url] }?.let { return@withContext it }
+        val r = try {
+            client.newCall(Request.Builder().url(url).get().header("User-Agent", osrmUserAgent).build()).execute().use { resp ->
+                if (resp.isSuccessful) resp.body?.string()?.let { Osrm.parse(it) } else null
+            }
+        } catch (_: Exception) {
+            null
+        }
+        if (r != null) synchronized(routeCache) { routeCache[url] = r }
+        r ?: Osrm.fallback(o, d)
+    }
+
+    /** Model time steps for a point; shares the on-device met.no cache with home and details. */
+    suspend fun modelSteps(lat: Double, lon: Double): List<MetNo.Step>? = withContext(Dispatchers.IO) {
+        modelBody(lat, lon)?.let { runCatching { MetNo.steps(it) }.getOrNull() }
+    }
+
     /** Bundled list (works offline on first launch), replaced by a fresh copy from IRIMO at most weekly. */
     suspend fun stations(): List<Station> = withContext(Dispatchers.IO) {
         val cached = runCatching {
