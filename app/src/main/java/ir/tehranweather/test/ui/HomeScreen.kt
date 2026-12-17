@@ -413,7 +413,15 @@ private fun HourlyCard(hours: List<HourlyPoint>, modifier: Modifier = Modifier) 
     val lo = known.min() - 1
     val hi = known.max() + 1
     val anyRain = MeteogramRain.anyRain(pts)
-    val maxMm = MeteogramRain.scaleMm(pts)
+    // 0.10.0: bars use a rounded scale so the mm ruler reads exactly.
+    val maxMm = MeteogramAxis.rainScale(MeteogramRain.scaleMm(pts))
+    val tempTicks = MeteogramAxis.tempTicks(lo, hi)
+    val rainTicks = MeteogramAxis.rainTicks(maxMm)
+    val chartH = if (anyRain) 226.dp else 168.dp
+    val axisStyle = TextStyle(color = p.ink.copy(alpha = 0.6f), fontFamily = Vazir, fontSize = 10.sp)
+    val axisRain = TextStyle(color = rainColor, fontFamily = Vazir, fontSize = 10.sp)
+    val unitStyle = TextStyle(color = rainColor.copy(alpha = 0.85f), fontFamily = Vazir, fontSize = 8.sp)
+    val grid = p.ink.copy(alpha = if (p.night) 0.10f else 0.08f)
     val rainColor = if (p.night) Color(0xFF7CC8DC) else Color(0xFF6CB4C9)
     val measurer = rememberTextMeasurer()
     val tempStyle = TextStyle(color = p.ink, fontFamily = Vazir, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -425,15 +433,28 @@ private fun HourlyCard(hours: List<HourlyPoint>, modifier: Modifier = Modifier) 
     val line = if (p.night) p.warm else p.panes[1]
     OrsiCard(modifier, padding = 0) {
         Box(Modifier.padding(horizontal = 16.dp)) { CardTitle(UiText.HOURLY) }
-        Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            Canvas(Modifier.width(stepDp * (pts.size - 1) + edgeDp * 2).height(if (anyRain) 226.dp else 168.dp)) {
+        // RTL row: the first child (°C ruler) sits on the right next to "now", the mm ruler on the left.
+        Row(Modifier.fillMaxWidth()) {
+        Canvas(Modifier.width(30.dp).height(chartH)) {
+            val g = MeteoGeom(size.height, anyRain, this)
+            tempTicks.forEach { t ->
+                val tl = measurer.measure(Fmt.temp(t), axisStyle)
+                drawText(tl, topLeft = Offset((size.width - tl.size.width) / 2f, (g.y(t, lo, hi) - tl.size.height / 2f).coerceIn(0f, size.height - tl.size.height)))
+            }
+        }
+        Box(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+            Canvas(Modifier.width(stepDp * (pts.size - 1) + edgeDp * 2).height(chartH)) {
                 val step = stepDp.toPx()
                 val edge = edgeDp.toPx()
-                val hourH = 18.dp.toPx()
-                val rainH = if (anyRain) 44.dp.toPx() else 0f
-                val top = 22.dp.toPx()
-                val bottom = size.height - hourH - rainH - 8.dp.toPx()
+                val g = MeteoGeom(size.height, anyRain, this)
+                val hourH = g.hourH
+                val rainH = g.rainH
+                val top = g.top
+                val bottom = g.bottom
                 val span = max(hi - lo, 1.0)
+                // Faint gridlines at the ruler ticks (temperature, and mm inside the rain band).
+                tempTicks.forEach { t -> val gy = g.y(t, lo, hi); drawLine(grid, Offset(0f, gy), Offset(size.width, gy), 1.dp.toPx()) }
+                if (anyRain) rainTicks.drop(1).forEach { mm -> val gy = g.rainY(mm, maxMm); drawLine(grid, Offset(0f, gy), Offset(size.width, gy), 1.dp.toPx()) }
                 // Time flows right-to-left: "now" sits at the right edge.
                 fun x(i: Int) = size.width - edge - i * step
                 fun y(t: Double) = (bottom - (t - lo) / span * (bottom - top)).toFloat()
@@ -452,9 +473,9 @@ private fun HourlyCard(hours: List<HourlyPoint>, modifier: Modifier = Modifier) 
                 drawPath(curve, line, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
                 // Precipitation bars (mm) along the bottom, only where it rains.
                 if (anyRain) {
-                    val base = size.height - hourH - 4.dp.toPx()
+                    val base = g.rainBase
                     drawLine(p.hairline, Offset(edge / 2, base), Offset(size.width - edge / 2, base), 1.dp.toPx())
-                    val band = rainH - 14.dp.toPx()
+                    val band = g.rainBand
                     pts.forEachIndexed { i, h ->
                         val f = MeteogramRain.barFraction(h.precipMm, maxMm)
                         if (f <= 0f) return@forEachIndexed
@@ -491,6 +512,24 @@ private fun HourlyCard(hours: List<HourlyPoint>, modifier: Modifier = Modifier) 
                 }
             }
         }
+        Canvas(Modifier.width(30.dp).height(chartH)) {
+            val g = MeteoGeom(size.height, anyRain, this)
+            if (anyRain) {
+                rainTicks.forEach { mm ->
+                    val tl = measurer.measure(if (mm == 0.0) Digits.toPersian("0") else Fmt.decimal1(mm), axisRain)
+                    drawText(tl, topLeft = Offset((size.width - tl.size.width) / 2f, (g.rainY(mm, maxMm) - tl.size.height / 2f).coerceIn(0f, size.height - tl.size.height)))
+                }
+                val ul = measurer.measure(UiText.MM, unitStyle)
+                drawText(ul, topLeft = Offset((size.width - ul.size.width) / 2f, g.rainBase - g.rainBand - ul.size.height - 12.dp.toPx()))
+            } else {
+                // No rain in 48 h: the left ruler repeats the °C scale so both edges stay readable.
+                tempTicks.forEach { t ->
+                    val tl = measurer.measure(Fmt.temp(t), axisStyle)
+                    drawText(tl, topLeft = Offset((size.width - tl.size.width) / 2f, (g.y(t, lo, hi) - tl.size.height / 2f).coerceIn(0f, size.height - tl.size.height)))
+                }
+            }
+        }
+        }
         if (anyRain) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(width = 10.dp, height = 8.dp).clip(RoundedCornerShape(2.dp)).background(rainColor))
@@ -510,6 +549,18 @@ private fun HourlyCard(hours: List<HourlyPoint>, modifier: Modifier = Modifier) 
         }
         Spacer(Modifier.height(4.dp))
     }
+}
+
+/** Shared vertical geometry of the meteogram canvas and its two rulers (same height, same mapping). */
+private class MeteoGeom(height: Float, anyRain: Boolean, d: androidx.compose.ui.unit.Density) {
+    val hourH = with(d) { 18.dp.toPx() }
+    val rainH = if (anyRain) with(d) { 44.dp.toPx() } else 0f
+    val top = with(d) { 22.dp.toPx() }
+    val bottom = height - hourH - rainH - with(d) { 8.dp.toPx() }
+    val rainBase = height - hourH - with(d) { 4.dp.toPx() }
+    val rainBand = rainH - with(d) { 14.dp.toPx() }
+    fun y(t: Double, lo: Double, hi: Double): Float = (bottom - (t - lo) / max(hi - lo, 1.0) * (bottom - top)).toFloat()
+    fun rainY(mm: Double, scale: Double): Float = rainBase - (mm / scale).coerceIn(0.0, 1.0).toFloat() * rainBand
 }
 
 // ---------------------------------------------------------------------------------------------
