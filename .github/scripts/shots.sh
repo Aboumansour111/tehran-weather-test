@@ -32,7 +32,7 @@ scroll_to() { for i in 1 2 3 4 5 6; do xy=$(find "$1"); [ -n "$xy" ] && return 0
 # v0.5.1: first launch (cleared data) opens the onboarding station picker.
 for theme in night day; do
   adb shell am force-stop $PKG; adb shell pm clear $PKG
-  adb shell am start -n $ACT --es orsi_theme $theme
+  adb shell am start -n $ACT --ez orsi_skip_location true --es orsi_theme $theme
   sleep 10
   shot "${theme}_onboarding_picker"
 done
@@ -41,7 +41,7 @@ tap "تهران مهرآباد" && sleep 5 && shot "day_after_pick"
 
 for theme in day night; do
   adb shell am force-stop $PKG
-  adb shell am start -n $ACT --es orsi_theme $theme
+  adb shell am start -n $ACT --ez orsi_skip_location true --es orsi_theme $theme
   sleep 25
   shot "${theme}_home_top"
   adb shell input swipe 540 1700 540 700 500; sleep 2
@@ -60,12 +60,22 @@ done
 
 # Drawer screens (also the R8 smoke test for the release APK: every screen is opened once).
 adb shell am force-stop $PKG
-adb shell am start -n $ACT --es orsi_theme day
+adb shell am start -n $ACT --ez orsi_skip_location true --es orsi_theme day
 sleep 15
-for pair in "coldest|سردترین ایستگاه کشور در حال حاضر" "warmest|گرم‌ترین ایستگاه کشور در حال حاضر" "details|جزئیات بیشتر" "map|نقشهٔ ابر، بارش و رعدوبرق" "about|درباره"; do
+for pair in "coldest|سردترین ایستگاه کشور در حال حاضر" "warmest|گرم‌ترین ایستگاه کشور در حال حاضر" "details|جزئیات بیشتر" "map|نقشهٔ ابر، بارش و رعدوبرق" "trip|سفر جاده‌ای" "about|درباره"; do
   name=${pair%%|*}; item=${pair#*|}
   tap "منو" && sleep 1
   if tap "$item"; then sleep 12; shot "day_$name"; else echo "drawer item not found: $name"; fi
   adb shell input keyevent KEYCODE_BACK; sleep 2
+done
+
+# 0.10.0 trip mode with a planned route (debug builds only honour orsi_trip): Tehran Mehrabad -> Isfahan.
+# Map tiles come live from tile.openstreetmap.org; they may be missing if the runner cannot reach it.
+for theme in day night; do
+  adb shell am force-stop $PKG
+  adb shell am start -n $ACT --ez orsi_skip_location true --es orsi_theme $theme --es orsi_trip 40754,40800
+  sleep 60
+  shot "${theme}_trip_map"
+  if tap "فهرست"; then sleep 2; shot "${theme}_trip_list"; fi
 done
 ls -l shots
