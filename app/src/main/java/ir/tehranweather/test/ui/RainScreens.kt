@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.tehranweather.test.ads.AdPlacement
@@ -212,8 +213,12 @@ private fun RainRow(s: RainStation, countryMax: Double, showDivider: Boolean, on
                 }
             }
             Spacer(Modifier.width(12.dp))
+            // fixed-width amount column so every bar track has the same length (screenshot review 0.11.0)
             Text(
                 label,
+                modifier = Modifier.width(104.dp),
+                textAlign = TextAlign.End,
+                maxLines = 1,
                 color = if (s.mm == null) p.inkDim else p.ink,
                 style = if (s.mm == null) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall,
                 fontWeight = if (s.mm != null && s.mm > 0) FontWeight.Bold else FontWeight.Normal,

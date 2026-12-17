@@ -48,10 +48,10 @@ object RainText {
         else -> Fmt.decimal1(mm) + " " + UNIT
     }
 
-    /** "بیشینه ۱۲٫۴ · مجموع ۴۰ میلی‌متر" or «هیچ ایستگاهی گزارش نکرده». */
+    /** "بیشینه ۱۲٫۴، مجموع ۴۰ میلی‌متر" (a Persian comma: a middle dot next to digits reads like «۰») or «هیچ ایستگاهی گزارش نکرده». */
     fun provinceSummary(max: Double?, total: Double?): String =
         if (max == null || total == null) NO_PROVINCE_REPORT
-        else MAX + " " + Fmt.decimal1(max) + " · " + TOTAL + " " + Fmt.decimal1(total) + " " + UNIT
+        else MAX + " " + Fmt.decimal1(max) + "، " + TOTAL + " " + Fmt.decimal1(total) + " " + UNIT
 
     fun reported(reported: Int, all: Int): String = Fmt.int(reported) + " از " + Fmt.int(all) + " ایستگاه گزارش داده"
 

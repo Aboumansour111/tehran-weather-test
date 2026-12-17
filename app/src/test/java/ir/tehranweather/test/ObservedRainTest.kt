@@ -128,7 +128,7 @@ class ObservedRainTest {
         assertEquals("گزارش نشده", RainText.amount(null))
         assertEquals("۱۱۲٫۵ میلی‌متر", RainText.amount(112.5))
         assertEquals("۴ میلی‌متر", RainText.amount(4.0))
-        assertEquals("بیشینه ۴٫۵ · مجموع ۹ میلی‌متر", RainText.provinceSummary(4.5, 9.0))
+        assertEquals("بیشینه ۴٫۵، مجموع ۹ میلی‌متر", RainText.provinceSummary(4.5, 9.0))
         assertEquals("زمان گزارش: ساعت ۱۹:۰۰", RainText.reportTime(1797521400000L, 1797521400000L + 60_000))
         assertEquals("بارش ۶ ساعته", RainText.RAIN_6H)
         assertEquals("بارش ۲۴ ساعته", RainText.RAIN_24H)
