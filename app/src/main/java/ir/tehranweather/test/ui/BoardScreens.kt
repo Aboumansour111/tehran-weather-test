@@ -72,6 +72,7 @@ object BoardText {
     const val LOADING = "در حال دریافت گزارش ایستگاه‌ها…"
     const val ERROR = "دریافت گزارش ایستگاه‌ها ممکن نشد."
     const val REFRESH_FAILED = "تازه‌سازی ممکن نشد؛ آخرین گزارش دریافت‌شده نمایش داده می‌شود."
+    const val CITY_STALE = "سازمان این فهرست را تازه نکرده است؛ زمان ثبت پایین صفحه آمده است."
     const val STALE = "آخرین گزارش ایستگاه‌ها کهنه است؛ کمی بعد دوباره بررسی کنید."
     const val NO_PHENOMENA = "در ساعت گذشته پدیدهٔ جوی مهمی گزارش نشده است."
     const val NO_CITY_RAIN = "اکنون بارشی در شهرها ثبت نشده است."
@@ -85,9 +86,12 @@ object BoardText {
 
     val all: List<String> get() = listOf(
         PHENOMENA, PROVINCE_TEMPS, CITY_RAIN, ALL, LIST, MAP, TAB_PROVINCES, TAB_MINMAX, WARMEST, COLDEST, MIN, MAX,
-        LOADING, ERROR, REFRESH_FAILED, STALE, NO_PHENOMENA, NO_CITY_RAIN, PHENOMENA_NOTE, TEMPS_NOTE, CITY_NOTE, ALERT_MORE, stations(3), alert("مه", "اراک"),
+        LOADING, ERROR, REFRESH_FAILED, CITY_STALE, STALE, NO_PHENOMENA, NO_CITY_RAIN, PHENOMENA_NOTE, TEMPS_NOTE, CITY_NOTE, ALERT_MORE, stations(3), alert("مه", "اراک"),
     ) + IrimoBoard.Family.entries.map { it.label } + RainIntensity.LABELS
 }
+
+/** City rain older than this is flagged as not refreshed by the source. */
+private const val CITY_STALE_MS = 24L * 60 * 60 * 1000
 
 /** Glass colour of a phenomenon group; AA on the card by day and by night (used for dots and chips, text stays ink). */
 @Composable
@@ -323,6 +327,9 @@ fun CityRainScreen(state: WeatherUiState, onBack: () -> Unit, onReload: () -> Un
                 list == null -> item { RainNotice(BoardText.ERROR, onReload) }
                 list.isEmpty() -> item { RainNotice(BoardText.NO_CITY_RAIN, null) }
                 else -> {
+                    // 0.12.0: the list is the organisation's own; when its newest entry is over a day old, say so first.
+                    val newestCity = list.mapNotNull { it.stampMillis }.maxOrNull()
+                    if (newestCity != null && System.currentTimeMillis() - newestCity > CITY_STALE_MS) item { RainNotice(BoardText.CITY_STALE, null) }
                     list.forEachIndexed { i, c ->
                         item(key = "c_" + i) {
                             OrsiCard(Modifier.padding(horizontal = 12.dp), padding = 10) {
