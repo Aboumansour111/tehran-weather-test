@@ -20,6 +20,8 @@ import ir.tehranweather.test.data.NationalMap
 import ir.tehranweather.test.data.StationDetails
 import ir.tehranweather.test.data.ForecastSource
 import ir.tehranweather.test.data.NationalExtremes
+import ir.tehranweather.test.data.ObservedRain
+import ir.tehranweather.test.data.RainResult
 import ir.tehranweather.test.data.Prefs
 import ir.tehranweather.test.data.PublicReading
 import ir.tehranweather.test.data.Station
@@ -36,6 +38,14 @@ import kotlinx.coroutines.launch
 
 /** PICK = first-launch onboarding station picker (no saved station yet). */
 enum class Screen { HOME, STATIONS, ABOUT, PICK, COLDEST, WARMEST, DETAILS, MAP, TRIP }
+
+/** 0.11.0: shared state of the three observed-precipitation screens (one sweep serves all three). */
+data class RainUi(
+    val result: RainResult? = null,
+    val loading: Boolean = false,
+    val error: Boolean = false,
+    val offline: Boolean = false,
+)
 
 /** Shared state of the coldest/warmest screens (one sweep serves both). */
 data class ExtremesUi(
@@ -88,6 +98,7 @@ data class WeatherUiState(
     val mapLayer: MapLayer = MapLayer.CLOUD,
     val locate: LocateUi = LocateUi(),
     val trip: TripUi = TripUi(),
+    val rain: RainUi = RainUi(),
 )
 
 /** Pure state reduction after a refresh; unit-tested. A refresh for another station is ignored. */
@@ -113,6 +124,7 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
     private var detailsJob: Job? = null
     private var locateJob: Job? = null
     private var tripJob: Job? = null
+    private var rainJob: Job? = null
 
     /** First launch with no saved station: ask for location once (the picker stays as the fallback). */
     val shouldAutoAskLocation: Boolean get() = startScreen == Screen.PICK && !prefs.locationAsked
@@ -375,6 +387,32 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { s ->
                 if (r != null) s.copy(extremes = s.extremes.copy(result = r, loading = false, error = false, offline = false))
                 else s.copy(extremes = s.extremes.copy(loading = false, error = true, offline = s.extremes.result != null))
+            }
+        }
+    }
+
+    /** Opens one of the precipitation screens (6 h, 24 h, record); all three share one sweep and its cache. */
+    fun openRain(screen: Screen) {
+        open(screen)
+        loadRain(force = false)
+    }
+
+    /** Uses the shared 30-minute cache unless [force]; offline keeps showing the last saved sweep. */
+    fun loadRain(force: Boolean) {
+        if (rainJob?.isActive == true) return
+        rainJob = viewModelScope.launch {
+            val cached = _state.value.rain.result ?: repo.loadRainCache()
+            if (cached != null && _state.value.rain.result == null) _state.update { it.copy(rain = it.rain.copy(result = cached)) }
+            if (!force && cached != null && ObservedRain.isFresh(cached.fetchedAtMillis, System.currentTimeMillis())) {
+                _state.update { it.copy(rain = it.rain.copy(error = false, offline = false)) }
+                return@launch
+            }
+            val stations = _state.value.stations.ifEmpty { repo.stations() }
+            _state.update { it.copy(rain = it.rain.copy(loading = true, error = false)) }
+            val r = repo.fetchRain(stations)
+            _state.update { s ->
+                if (r != null) s.copy(rain = RainUi(result = r))
+                else s.copy(rain = s.rain.copy(loading = false, error = true, offline = s.rain.result != null))
             }
         }
     }

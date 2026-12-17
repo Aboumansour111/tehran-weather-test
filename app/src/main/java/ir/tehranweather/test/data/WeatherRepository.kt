@@ -62,6 +62,7 @@ class WeatherRepository(private val context: Context) {
 
     // 0.8.9: renamed so a sweep saved from the old model source is never shown again.
     private val extremesFile = File(cacheDir, "extremes_irimo.json").also { File(cacheDir, "extremes.json").delete() }
+    private val rainFile = File(cacheDir, "rain_irimo.json")
 
     private fun cacheFile(stationId: String) = File(cacheDir, "snap_$stationId.json")
 
@@ -214,6 +215,18 @@ class WeatherRepository(private val context: Context) {
 
     suspend fun loadExtremesCache(): ExtremesResult? = withContext(Dispatchers.IO) {
         runCatching { if (extremesFile.exists()) NationalExtremes.decode(extremesFile.readText()) else null }.getOrNull()
+    }
+
+    /** 0.11.0: observed 6-/24-hour precipitation for the three rain screens, from the same shared public.json body. */
+    suspend fun fetchRain(stations: List<Station>): RainResult? = withContext(Dispatchers.IO) {
+        val body = publicBody() ?: return@withContext null
+        val r = runCatching { ObservedRain.parse(body, stations, System.currentTimeMillis()) }.getOrNull()
+        if (r != null) writeAtomic(rainFile, ObservedRain.encode(r))
+        r
+    }
+
+    suspend fun loadRainCache(): RainResult? = withContext(Dispatchers.IO) {
+        runCatching { if (rainFile.exists()) ObservedRain.decode(rainFile.readText()) else null }.getOrNull()
     }
 
     private fun detailsFile(stationId: String) = File(cacheDir, "details_$stationId.json")

@@ -1,0 +1,101 @@
+[
+ {
+  "wmo_code": "18221",
+  "local_station": "آستانه اشرفیه ",
+  "local_province": "گيلان",
+  "data_time": 1797521400000,
+  "data_time_text": "2026-12-17 19:00:00",
+  "rrr6": "44.0",
+  "rrr24": "70.2",
+  "t": "5.4",
+  "record_source": "SYNOP"
+ },
+ {
+  "wmo_code": "99268",
+  "local_station": "کياشهر",
+  "local_province": "گيلان",
+  "data_time": 1797521400000,
+  "data_time_text": "2026-12-17 19:00:00",
+  "rrr6": "22.0",
+  "rrr24": "67.1",
+  "t": "7.6",
+  "record_source": "SYNOP"
+ },
+ {
+  "wmo_code": "40797",
+  "local_station": "کوهرنگ",
+  "local_province": "چهارمحال بختیاری",
+  "data_time": 1797521400000,
+  "data_time_text": "2026-12-17 19:00:00",
+  "rrr6": "13.0",
+  "rrr24": "112.5",
+  "t": "-2.4",
+  "record_source": "SYNOP"
+ },
+ {
+  "wmo_code": "40800",
+  "local_station": "اصفهان",
+  "local_province": "اصفهان",
+  "data_time": 1797521400000,
+  "data_time_text": "2026-12-17 19:00:00",
+  "rrr6": "1.0",
+  "rrr24": "1.1",
+  "t": "8.2",
+  "record_source": "SYNOP"
+ },
+ {
+  "wmo_code": "99276",
+  "local_station": "لاهيجان",
+  "local_province": "گيلان",
+  "data_time": 1797521400000,
+  "data_time_text": "2026-12-17 19:00:00",
+  "rrr6": "30.0",
+  "rrr24": "60.8",
+  "t": "4.7",
+  "record_source": "SYNOP"
+ },
+ {
+  "wmo_code": "40754",
+  "local_station": "تهران مهرآباد",
+  "local_province": "تهران",
+  "data_time": 1797521400000,
+  "data_time_text": "2026-12-17 19:00:00",
+  "rrr6": "2.0",
+  "rrr24": "11.6",
+  "t": "3.0",
+  "record_source": "METAR"
+ },
+ {
+  "wmo_code": "99370",
+  "local_station": "فیروز کوه-آلودگی زمینه جو",
+  "local_province": "تهران",
+  "data_time": 1797521400000,
+  "data_time_text": "2026-12-17 19:00:00",
+  "rrr6": "0.6",
+  "rrr24": "0.9",
+  "t": "-8.5",
+  "record_source": "SYNOP"
+ },
+ {
+  "wmo_code": "40719",
+  "local_station": "رشت",
+  "local_province": "گيلان",
+  "data_time": 1797521400000,
+  "data_time_text": "2026-12-17 19:00:00",
+  "rrr6": "33.0",
+  "rrr24": "63.2",
+  "t": "5.0",
+  "record_source": "METAR"
+ },
+ {
+  "wmo_code": "17913",
+  "local_station": "کوه چنار",
+  "local_province": "فارس",
+  "data_time": 1647219219000,
+  "data_time_text": "2022-03-14 04:23:39",
+  "rrr6": null,
+  "rrr24": null,
+  "t": null,
+  "record_source": null
+ }
+]

@@ -19,3 +19,8 @@ These two files are the fixtures of the open-source client ZethRise/AirCheck (MI
 - `public_extremes_sample.json`: 10 rows copied unchanged from `https://webapp.irimo.ir/metapi/public.json`, fetched 2026-12-13 ~08:30 UTC (reports of 08:00 Tehran):
   stations 40733, 40754, 99375, 40702, 40781, 99370, 19998 (fresh, in the app's list), 19886 (not in the list), 18720 (a 01:00 report, 7 h old) and 99686 (no temperature).
   The `weather` field is IRIMO's `weather_id` (same as `weatherapi.php`): 1 صاف, 2 کمی ابری, 3 قسمتی ابری, 4 نیمه ابری, 5 ابری, 17 وزش باد, 20 غبار آلود, 24 دمه, 31 بارش باران (checked one station each against `weatherapi.php` the same morning).
+
+## Observed precipitation (0.11.0)
+- `public_rain_sample.json`: 9 rows from `https://webapp.irimo.ir/metapi/public.json`, fetched 2026-12-17 ~19:20 Tehran (reports of 19:00 Tehran = 15:30 UTC),
+  trimmed to the fields the rain screens read (`wmo_code`, `local_station`, `local_province`, `data_time`, `data_time_text`, `rrr6`, `rrr24`, `t`, `record_source`); values unchanged.
+  Stations 18221, 99268, 40797, 40800, 99276, 40754, 99370, 40719 (fresh) and 17913 (a 2022 report without amounts).
