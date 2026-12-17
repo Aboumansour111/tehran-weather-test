@@ -80,6 +80,8 @@ dependencies {
     implementation(libs.tapsell.plus)
     // 0.10.0 trip map: OpenStreetMap tiles, no API key, no Play Services.
     implementation(libs.osmdroid.android)
+    // 0.10.0 weather-warning notifications: periodic background check (no Play Services).
+    implementation(libs.androidx.work.runtime.ktx)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
 }

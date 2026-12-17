@@ -9,6 +9,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import ir.tehranweather.test.data.DeviceLocation
 import ir.tehranweather.test.ui.TripScreen
+import ir.tehranweather.test.warn.Warnings
+import android.content.Intent
+import android.os.Build
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import ir.tehranweather.test.data.Prefs
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -51,6 +57,8 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         if (AdsConfig.ENABLED) AdsConfig.manager.initialize(this)
+        Warnings.sync(this)
+        intent?.getStringExtra(Warnings.EXTRA_STATION)?.let { vm.selectStationById(it) }
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 val state by vm.state.collectAsStateWithLifecycle()
@@ -71,6 +79,32 @@ class MainActivity : ComponentActivity() {
                         if (trip) vm.useCurrentLocationAsOrigin() else vm.locateNearest()
                     } else {
                         runCatching { locLauncher.launch(DeviceLocation.PERMISSIONS) }
+                    }
+                }
+                // 0.10.0 warning notifications: switch in the drawer; Android 13+ asks once, after a station is shown.
+                var warnOn by androidx.compose.runtime.remember { mutableStateOf(Warnings.enabled(this@MainActivity)) }
+                val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+                    if (!ok) Prefs(this@MainActivity).warningsEnabled = false
+                    warnOn = Warnings.enabled(this@MainActivity)
+                    Warnings.sync(this@MainActivity)
+                }
+                val setWarnings: (Boolean) -> Unit = { on ->
+                    Prefs(this@MainActivity).warningsEnabled = on
+                    if (on && !Warnings.canNotify(this@MainActivity) && Build.VERSION.SDK_INT >= 33) {
+                        runCatching { notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+                    }
+                    warnOn = Warnings.enabled(this@MainActivity) && Warnings.canNotify(this@MainActivity) || (on && Build.VERSION.SDK_INT >= 33)
+                    Warnings.sync(this@MainActivity)
+                }
+                val homeWithStation = state.screen == Screen.HOME && state.snapshot != null
+                LaunchedEffect(homeWithStation) {
+                    val prefs = Prefs(this@MainActivity)
+                    val skip = intent?.getBooleanExtra("orsi_skip_location", false) == true
+                    if (homeWithStation && !skip && Build.VERSION.SDK_INT >= 33 && !prefs.notifAsked &&
+                        prefs.warningsEnabled != false && !Warnings.canNotify(this@MainActivity)
+                    ) {
+                        prefs.notifAsked = true
+                        runCatching { notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
                     }
                 }
                 LaunchedEffect(Unit) {
@@ -112,6 +146,8 @@ class MainActivity : ComponentActivity() {
                                 onOpenDetails = vm::openDetails,
                                 onOpenMap = vm::openMap,
                                 onOpenTrip = vm::openTrip,
+                                warningsOn = warnOn,
+                                onWarnings = setWarnings,
                             )
                             Screen.STATIONS -> StationsScreen(
                                 state = state,
@@ -162,5 +198,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(Warnings.EXTRA_STATION)?.let { vm.selectStationById(it) }
     }
 }

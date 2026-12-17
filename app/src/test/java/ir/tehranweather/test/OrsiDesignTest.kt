@@ -62,6 +62,7 @@ class OrsiDesignTest {
             listOf(
                 "android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE",
                 "android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION",
+                "android.permission.POST_NOTIFICATIONS",
             ),
             tags.filterNot { it.contains("tools:node=\"remove\"") }.map(name))
         assertEquals(listOf("com.google.android.gms.permission.AD_ID"), tags.filter { it.contains("tools:node=\"remove\"") }.map(name))

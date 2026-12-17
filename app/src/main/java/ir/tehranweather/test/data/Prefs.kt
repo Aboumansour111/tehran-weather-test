@@ -26,7 +26,26 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_LOC_ASKED, false)
         set(v) = sp.edit().putBoolean(KEY_LOC_ASKED, v).apply()
 
+    /** 0.10.0 warning notifications switch; null = never chosen (then on when notifications are allowed). */
+    var warningsEnabled: Boolean?
+        get() = if (sp.contains(KEY_WARN)) sp.getBoolean(KEY_WARN, true) else null
+        set(v) = sp.edit().apply { if (v == null) remove(KEY_WARN) else putBoolean(KEY_WARN, v) }.apply()
+
+    /** The notification permission prompt was shown once (Android 13+). */
+    var notifAsked: Boolean
+        get() = sp.getBoolean(KEY_NOTIF_ASKED, false)
+        set(v) = sp.edit().putBoolean(KEY_NOTIF_ASKED, v).apply()
+
+    /** Dedupe: end of the last notified window of [kind] for [stationId]. */
+    fun lastWarnEnd(stationId: String, kind: WarnKind): Long? =
+        sp.getLong("warn_${stationId}_${kind.name}", Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }
+
+    fun setLastWarnEnd(stationId: String, kind: WarnKind, end: Long) =
+        sp.edit().putLong("warn_${stationId}_${kind.name}", end).apply()
+
     private companion object {
+        const val KEY_WARN = "warnings_enabled"
+        const val KEY_NOTIF_ASKED = "notif_asked"
         const val KEY_LOC_ASKED = "location_asked"
         const val KEY_LAST = "last_station"
         const val KEY_FAV = "favorites"

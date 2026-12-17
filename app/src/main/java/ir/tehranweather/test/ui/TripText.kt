@@ -40,6 +40,7 @@ object TripText {
     const val PICK_HINT = "جستجوی شهر یا ایستگاه…"
     const val NEED_LOCATION = "برای «موقعیت فعلی» اجازهٔ موقعیت لازم است."
     const val DEPART_NOW = "حرکت: اکنون"
+    const val WARNINGS = "هشدارهای هواشناسی"
 
     /** Legally required tile attribution; shown on the map itself, never translated. */
     const val OSM_ATTRIBUTION = "© OpenStreetMap contributors"
@@ -66,6 +67,6 @@ object TripText {
         MY_LOCATION, LOCATING, LOCATION_DENIED, LOCATION_OFF, LOCATION_TIMEOUT, NO_NEARBY, TRIP, ORIGIN, DESTINATION,
         CURRENT_LOCATION, CHOOSE, SWAP, PLAN, PLANNING, SAME_PLACE, ESTIMATED, ESTIMATED_NOTE, DISTANCE, DURATION, WINDOW,
         STATIONS_ON_ROUTE, NO_STATIONS, NOW, AT_ARRIVAL, NO_FORECAST, HAZARDS, NO_HAZARDS, VIEW_MAP, VIEW_LIST,
-        FROM_ORIGIN, OFF_ROUTE, OBSERVED, CLOSE, ERROR, PICK_HINT, NEED_LOCATION, DEPART_NOW,
+        FROM_ORIGIN, OFF_ROUTE, OBSERVED, CLOSE, ERROR, PICK_HINT, NEED_LOCATION, DEPART_NOW, WARNINGS,
     )
 }

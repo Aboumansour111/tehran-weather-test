@@ -152,6 +152,8 @@ fun HomeScreen(
     onOpenDetails: () -> Unit = {},
     onOpenMap: () -> Unit = {},
     onOpenTrip: () -> Unit = {},
+    warningsOn: Boolean = false,
+    onWarnings: (Boolean) -> Unit = {},
 ) {
     val p = LocalOrsi.current
     val snap = state.snapshot
@@ -183,6 +185,13 @@ fun HomeScreen(
                     DrawerEntry(UiText.DETAILS, p.panes[0]) { closeThen(onOpenDetails) }
                     DrawerEntry(UiText.MAP, p.panes[1]) { closeThen(onOpenMap) }
                     DrawerEntry(TripText.TRIP, p.warm) { closeThen(onOpenTrip) }
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onWarnings(!warningsOn) }.padding(horizontal = 28.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(TripText.WARNINGS, color = p.ink, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        androidx.compose.material3.Switch(checked = warningsOn, onCheckedChange = onWarnings)
+                    }
                     DrawerEntry(UiText.ABOUT, p.panes[3]) { closeThen(onOpenAbout) }
                 }
             }

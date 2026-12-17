@@ -280,6 +280,14 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
+    /** Opened from a warning notification: show that station. */
+    fun selectStationById(id: String) {
+        viewModelScope.launch {
+            val list = _state.value.stations.ifEmpty { repo.stations() }
+            list.firstOrNull { it.id == id }?.let { selectStation(it) }
+        }
+    }
+
     fun toggleFavorite(id: String) {
         val cur = _state.value.favorites
         val next = if (id in cur) cur - id else cur + id
