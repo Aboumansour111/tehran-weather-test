@@ -250,9 +250,9 @@ private fun AirCard(a: ir.tehranweather.test.data.AirQuality?, reason: String?) 
         val aqi = a?.aqi
         if (a == null || aqi == null) {
             Text(UiText.AIR_NO_DATA, color = p.inkDim, style = MaterialTheme.typography.bodyMedium)
-            // Small grey technical reason, so the user can report what failed.
+            // Small grey reason in plain words (0.10.1: no technical codes on screen).
             if (!reason.isNullOrBlank()) {
-                Text(UiText.AIR_REASON + ": " + reason, color = p.inkFaint, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 2.dp))
+                Text(UiText.AIR_REASON + ": " + UiText.airReason(reason), color = p.inkFaint, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 2.dp))
             }
         } else {
             AirBody(a, aqi)

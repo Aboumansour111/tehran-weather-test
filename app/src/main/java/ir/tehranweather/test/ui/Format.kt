@@ -88,6 +88,21 @@ object UiText {
     const val CO = "مونوکسید کربن"
     const val AIR_NO_DATA = "داده کیفیت هوا در دسترس نیست"
     const val AIR_REASON = "علت"
+    const val AIR_REASON_SLOW = "پاسخ سامانهٔ پایش به‌موقع نرسید"
+    const val AIR_REASON_DOWN = "سامانهٔ پایش کیفیت هوا پاسخ نداد"
+    const val AIR_REASON_NO_STATION = "ایستگاه پایش نزدیکی پیدا نشد"
+    const val AIR_REASON_NETWORK = "اتصال برقرار نشد"
+
+    /** 0.10.1: the raw technical reason (e.g. "map: timeout · city: HTTP 403") as plain Persian, without codes. */
+    fun airReason(raw: String): String {
+        val r = raw.lowercase()
+        return when {
+            "timeout" in r -> AIR_REASON_SLOW
+            "http" in r -> AIR_REASON_DOWN
+            "match" in r || "no city" in r -> AIR_REASON_NO_STATION
+            else -> AIR_REASON_NETWORK
+        }
+    }
     const val AIR_DOMINANT = "آلایندهٔ اصلی"
     const val AIR_SUB_INDEX = "شاخص هر آلاینده"
     const val AIR_MEASURED_AT = "زمان سنجش"
@@ -119,7 +134,7 @@ object UiText {
         PM10, OZONE, NO2, SO2, CO, NEXT_24H, DETAILS_LOADING, DETAILS_ERROR, NO_COORDS, MODEL_NOTE, MAP_HINT, RESET_ZOOM, NO_CLOUD,
         LEVEL_LOW, LEVEL_MID, LEVEL_HIGH, CLOUD_FULL, NO_PRECIP, NO_THUNDER,
         AQI_SHORT,
-        AIR_NO_DATA, AIR_REASON, AIR_DOMINANT, AIR_SUB_INDEX, AIR_MEASURED_AT, AIR_MEASURED_NOTE,
+        AIR_NO_DATA, AIR_REASON, AIR_REASON_SLOW, AIR_REASON_DOWN, AIR_REASON_NO_STATION, AIR_REASON_NETWORK, AIR_DOMINANT, AIR_SUB_INDEX, AIR_MEASURED_AT, AIR_MEASURED_NOTE,
     )
 
     /** Persian name of a pollutant code from the air-quality data. */

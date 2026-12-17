@@ -58,7 +58,8 @@ import ir.tehranweather.test.data.TripPlan
 import ir.tehranweather.test.data.TripStop
 import ir.tehranweather.test.data.WeatherCodes
 
-private val HAZARD_RED = Color(0xFFE5484D)
+/** 0.10.1: hazard red from the orsi palette, AA on paper by day and on the dark card at night. */
+private val HAZARD_RED: Color @Composable get() = if (LocalOrsi.current.night) Pane.RED_LIGHT else Pane.RED
 
 /** Arrival clock in Tehran time; «فردا» / «پس‌فردا» when it falls on a later day. */
 internal fun etaLabel(etaMillis: Long, nowMillis: Long): String {
@@ -102,7 +103,7 @@ fun TripScreen(
             OrsiCard(Modifier.padding(horizontal = 12.dp), padding = 10) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        EndpointRow(TripText.ORIGIN, trip.origin, Color(0xFF2E9E5B), trip.locatingOrigin) { picking = 1 }
+                        EndpointRow(TripText.ORIGIN, trip.origin, if (p.night) Pane.EMERALD_LIGHT else Pane.EMERALD, trip.locatingOrigin) { picking = 1 }
                         Spacer(Modifier.height(6.dp))
                         EndpointRow(TripText.DESTINATION, trip.dest, HAZARD_RED, false) { picking = 2 }
                     }
@@ -112,7 +113,7 @@ fun TripScreen(
                 Button(
                     onClick = onPlan,
                     enabled = trip.origin != null && trip.dest != null && !trip.loading,
-                    colors = ButtonDefaults.buttonColors(containerColor = p.warm, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = p.warm, contentColor = if (p.night) p.bg else Color.White),
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(TripText.PLAN, fontWeight = FontWeight.Bold) }
                 if (trip.loading) {
@@ -296,7 +297,7 @@ private fun StopBody(s: TripStop, departMillis: Long) {
             Spacer(Modifier.height(4.dp))
             Text(
                 "⚠ " + TripHazard.entries.filter { it in s.hazards }.joinToString("، ") { it.label },
-                color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                color = if (LocalOrsi.current.night) LocalOrsi.current.bg else Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(HAZARD_RED).padding(horizontal = 8.dp, vertical = 2.dp),
             )
         }

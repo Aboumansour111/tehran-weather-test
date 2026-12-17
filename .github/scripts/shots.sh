@@ -49,7 +49,7 @@ for theme in day night; do
   scroll_to "مقایسه"
   xy=$(find "مقایسه"); if [ -n "$xy" ]; then set -- $xy; y=$2; adb shell input swipe 540 $((y > 600 ? y : 600)) 540 300 500; sleep 2; fi
   tap "هواشناسی ایران"; shot "${theme}_tab_irimo"
-  tap "مدل خارجی"; shot "${theme}_tab_model"
+  tap "مدل اروپا"; shot "${theme}_tab_model"
   tap "مقایسه"; shot "${theme}_tab_compare"
   adb shell input swipe 540 1700 540 600 500; sleep 2
   shot "${theme}_home_tiles"

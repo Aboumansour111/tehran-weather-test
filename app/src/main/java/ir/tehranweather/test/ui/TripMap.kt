@@ -84,13 +84,16 @@ internal fun weatherGlyph(code: Int?): String = when (code) {
     else -> "☁"
 }
 
-/** Night mode: inverted, slightly dimmed tiles (the map stays readable next to the dark UI). */
+/**
+ * Night mode: tiles turned to grey first, then inverted and warmed toward the night ink (0.10.1). A plain RGB
+ * inversion turned forests and parks purple; going through luminance keeps the map calm next to the dark UI.
+ */
 private val NIGHT_TILES = ColorMatrixColorFilter(
     ColorMatrix(
         floatArrayOf(
-            -0.85f, 0f, 0f, 0f, 235f,
-            0f, -0.85f, 0f, 0f, 235f,
-            0f, 0f, -0.85f, 0f, 245f,
+            -0.80f * 0.299f, -0.80f * 0.587f, -0.80f * 0.114f, 0f, 226f,
+            -0.80f * 0.299f, -0.80f * 0.587f, -0.80f * 0.114f, 0f, 218f,
+            -0.80f * 0.299f, -0.80f * 0.587f, -0.80f * 0.114f, 0f, 214f,
             0f, 0f, 0f, 1f, 0f,
         ),
     ),
@@ -193,14 +196,15 @@ private fun chipIcon(ctx: Context, stop: TripStop, p: Orsi, count: Int): BitmapD
     if (count > 1) {
         val bx = rect.left + dp(ctx, 4f)
         val by = top
-        c.drawCircle(bx, by, badge / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Pane.COBALT.toArgb() })
-        val bp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(ctx, 10.5f); textAlign = Paint.Align.CENTER; color = 0xFFFFFFFF.toInt(); isFakeBoldText = true }
+        // 0.10.1: light cobalt with dark digits at night so the badge does not sink into the dark map.
+        c.drawCircle(bx, by, badge / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (if (p.night) Pane.COBALT_LIGHT else Pane.COBALT).toArgb() })
+        val bp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(ctx, 10.5f); textAlign = Paint.Align.CENTER; color = if (p.night) p.bg.toArgb() else 0xFFFFFFFF.toInt(); isFakeBoldText = true }
         c.drawText(Fmt.int(count), bx, by + bp.textSize * 0.36f, bp)
     }
     return BitmapDrawable(ctx.resources, bmp)
 }
 
-/** Origin: emerald disc with a white ring. Destination: deep-red teardrop pin. Different shapes, not only colours. */
+/** Origin: emerald disc with a white ring. Destination: lacquer-red diamond. Different shapes, not only colours. */
 private fun endIcon(ctx: Context, destination: Boolean): BitmapDrawable {
     if (!destination) {
         val s = dp(ctx, 24f).toInt()
@@ -210,17 +214,17 @@ private fun endIcon(ctx: Context, destination: Boolean): BitmapDrawable {
         c.drawCircle(s / 2f, s / 2f, s / 2f - dp(ctx, 4f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Pane.EMERALD.toArgb() })
         return BitmapDrawable(ctx.resources, bmp)
     }
-    val w = dp(ctx, 28f)
-    val h = dp(ctx, 38f)
-    val bmp = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
+    // 0.10.1: a compact lacquer-red diamond (a lattice lozenge) with a white border and centre, anchored on the
+    // point itself. The old 38dp teardrop pin rose into the chip of the last station and hid its weather glyph.
+    val s = dp(ctx, 24f)
+    val bmp = Bitmap.createBitmap(s.toInt(), s.toInt(), Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
-    val r = w / 2 - dp(ctx, 1f)
-    val pin = android.graphics.Path().apply {
-        addCircle(w / 2, r + dp(ctx, 1f), r, android.graphics.Path.Direction.CW)
-        moveTo(w / 2 - r * 0.62f, r * 1.6f); lineTo(w / 2, h - dp(ctx, 1f)); lineTo(w / 2 + r * 0.62f, r * 1.6f); close()
+    fun diamond(r: Float) = android.graphics.Path().apply {
+        moveTo(s / 2, s / 2 - r); lineTo(s / 2 + r, s / 2); lineTo(s / 2, s / 2 + r); lineTo(s / 2 - r, s / 2); close()
     }
-    c.drawPath(pin, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Pane.RED.toArgb() })
-    c.drawCircle(w / 2, r + dp(ctx, 1f), r * 0.4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+    c.drawPath(diamond(s / 2 - dp(ctx, 0.5f)), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+    c.drawPath(diamond(s / 2 - dp(ctx, 3.5f)), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Pane.RED.toArgb() })
+    c.drawCircle(s / 2, s / 2, dp(ctx, 2.5f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
     return BitmapDrawable(ctx.resources, bmp)
 }
 
@@ -344,20 +348,21 @@ fun TripMap(
             }
             pts += geo
         }
-        map.overlays.add(stopLayer)
+        // 0.10.1: endpoints first, station chips on top, so a chip is never hidden by a pin.
         listOf(origin to false, dest to true).forEach { (ep, isDest) ->
             if (ep == null) return@forEach
             map.overlays.add(
                 Marker(map).apply {
                     position = ep.point.geo()
                     icon = endIcon(ctx, isDest)
-                    setAnchor(Marker.ANCHOR_CENTER, if (isDest) Marker.ANCHOR_BOTTOM else Marker.ANCHOR_CENTER)
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                     title = ep.name
                     setOnMarkerClickListener { _, _ -> true }
                 },
             )
             pts += ep.point.geo()
         }
+        map.overlays.add(stopLayer)
         fun fit() {
             if (pts.size >= 2) {
                 val box = BoundingBox.fromGeoPoints(pts)
@@ -404,8 +409,8 @@ private fun TripLegend(estimated: Boolean, groups: Boolean, modifier: Modifier) 
         LegendLine(danger, TripText.LEGEND_HAZARD, estimated)
         if (groups) {
             androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.padding(horizontal = 4.dp).size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Pane.COBALT))
-                Text(TripText.LEGEND_GROUP, color = p.inkDim, fontSize = 10.sp)
+                Box(Modifier.padding(horizontal = 4.dp).size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (p.night) Pane.COBALT_LIGHT else Pane.COBALT))
+                Text(TripText.LEGEND_GROUP, color = p.ink, fontSize = 11.sp)
             }
         }
     }
@@ -423,6 +428,6 @@ private fun LegendLine(color: Color, label: String, dashed: Boolean) {
                 pathEffect = if (dashed) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())) else null,
             )
         }
-        Text(label, color = p.inkDim, fontSize = 10.sp)
+        Text(label, color = p.ink, fontSize = 11.sp)
     }
 }
