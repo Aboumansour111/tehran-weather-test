@@ -21,6 +21,11 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_FAV, null)?.split(',')?.filter { it.isNotBlank() } ?: listOf(StationParsers.DEFAULT_STATION_ID)
         set(v) = sp.edit().putString(KEY_FAV, v.distinct().joinToString(",")).apply()
 
+    /** 0.12.0: stations picked in the trip screen, newest first (at most [RECENT_MAX]); shown before searching. */
+    var recentTrip: List<String>
+        get() = sp.getString(KEY_RECENT_TRIP, null)?.split(',')?.filter { it.isNotBlank() } ?: emptyList()
+        set(v) = sp.edit().putString(KEY_RECENT_TRIP, v.distinct().take(RECENT_MAX).joinToString(",")).apply()
+
     /** 0.10.0: the first-launch location prompt was shown once (never asked again automatically). */
     var locationAsked: Boolean
         get() = sp.getBoolean(KEY_LOC_ASKED, false)
@@ -47,6 +52,8 @@ class Prefs(context: Context) {
         const val KEY_WARN = "warnings_enabled"
         const val KEY_NOTIF_ASKED = "notif_asked"
         const val KEY_LOC_ASKED = "location_asked"
+        const val KEY_RECENT_TRIP = "recent_trip"
+        const val RECENT_MAX = 5
         const val KEY_LAST = "last_station"
         const val KEY_FAV = "favorites"
     }

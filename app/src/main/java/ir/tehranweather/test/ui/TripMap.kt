@@ -380,7 +380,6 @@ fun TripMap(
     }
     Box(modifier) {
         AndroidView(factory = { map }, modifier = Modifier.matchParentSize())
-        if (plan != null) TripLegend(plan.route.estimated, plan.stops.size > 1, Modifier.align(Alignment.TopStart).padding(8.dp))
         // Required by the OpenStreetMap licence: always visible on the map.
         Text(
             TripText.OSM_ATTRIBUTION,
@@ -394,23 +393,21 @@ fun TripMap(
     }
 }
 
-/** Small legend card: route colour, hazard colour, dashed estimate and the group badge. */
+/** 0.12.0: one-line legend shown under the map (it used to float over the map and cover the origin chip). */
 @Composable
-private fun TripLegend(estimated: Boolean, groups: Boolean, modifier: Modifier) {
+internal fun TripLegend(estimated: Boolean, groups: Boolean, modifier: Modifier) {
     val p = LocalOrsi.current
     val route = if (p.night) Pane.COBALT_LIGHT else Pane.COBALT
     val danger = if (p.night) Pane.RED_LIGHT else Pane.RED
-    androidx.compose.foundation.layout.Column(
-        modifier.clip(RoundedCornerShape(10.dp)).background(p.card.copy(alpha = 0.92f))
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(3.dp),
-    ) {
-        LegendLine(route, if (estimated) TripText.LEGEND_ESTIMATED else TripText.LEGEND_ROUTE, estimated)
-        LegendLine(danger, TripText.LEGEND_HAZARD, estimated)
+    androidx.compose.foundation.layout.Column(modifier, verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)) {
+        androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
+            LegendLine(route, if (estimated) TripText.LEGEND_ESTIMATED else TripText.LEGEND_ROUTE, estimated)
+            LegendLine(danger, TripText.LEGEND_HAZARD, estimated)
+        }
         if (groups) {
             androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.padding(horizontal = 4.dp).size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (p.night) Pane.COBALT_LIGHT else Pane.COBALT))
-                Text(TripText.LEGEND_GROUP, color = p.ink, fontSize = 11.sp)
+                Box(Modifier.padding(horizontal = 4.dp).size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(route))
+                Text(TripText.LEGEND_GROUP, color = p.inkDim, fontSize = 12.sp)
             }
         }
     }
@@ -428,6 +425,6 @@ private fun LegendLine(color: Color, label: String, dashed: Boolean) {
                 pathEffect = if (dashed) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())) else null,
             )
         }
-        Text(label, color = p.ink, fontSize = 11.sp)
+        Text(label, color = p.inkDim, fontSize = 12.sp)
     }
 }

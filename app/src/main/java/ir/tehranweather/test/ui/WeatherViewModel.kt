@@ -80,6 +80,8 @@ data class TripUi(
     val progressTotal: Int = 0,
     val plan: TripPlan? = null,
     val error: String? = null,
+    /** 0.12.0: station ids picked before, newest first (shown in the picker before typing). */
+    val recent: List<String> = emptyList(),
 )
 
 /** null forecastSource = side-by-side comparison. */
@@ -162,7 +164,7 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
     fun openTrip() {
         _state.update { s ->
             val origin = s.trip.origin ?: s.station?.let { endpointOf(it) }
-            s.copy(screen = Screen.TRIP, trip = s.trip.copy(origin = origin))
+            s.copy(screen = Screen.TRIP, trip = s.trip.copy(origin = origin, recent = prefs.recentTrip))
         }
         loadPublicReadingsIfOld()
     }
@@ -172,11 +174,34 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
         return TripEndpoint(st.nameFa, c, stationId = st.id)
     }
 
-    fun setTripOrigin(st: Station) = _state.update { it.copy(trip = it.trip.copy(origin = endpointOf(st), plan = null, error = null)) }
+    // 0.12.0: picking or swapping plans the trip straight away once both ends are set (one tap less);
+    // the picked station goes to the front of the recent list.
+    fun setTripOrigin(st: Station) {
+        rememberRecent(st)
+        _state.update { it.copy(trip = it.trip.copy(origin = endpointOf(st), plan = null, error = null)) }
+        planIfReady()
+    }
 
-    fun setTripDest(st: Station) = _state.update { it.copy(trip = it.trip.copy(dest = endpointOf(st), plan = null, error = null)) }
+    fun setTripDest(st: Station) {
+        rememberRecent(st)
+        _state.update { it.copy(trip = it.trip.copy(dest = endpointOf(st), plan = null, error = null)) }
+        planIfReady()
+    }
 
-    fun swapTrip() = _state.update { it.copy(trip = it.trip.copy(origin = it.trip.dest, dest = it.trip.origin, plan = null, error = null)) }
+    fun swapTrip() {
+        _state.update { it.copy(trip = it.trip.copy(origin = it.trip.dest, dest = it.trip.origin, plan = null, error = null)) }
+        planIfReady()
+    }
+
+    private fun rememberRecent(st: Station) {
+        prefs.recentTrip = listOf(st.id) + prefs.recentTrip
+        _state.update { it.copy(trip = it.trip.copy(recent = prefs.recentTrip)) }
+    }
+
+    private fun planIfReady() {
+        val t = _state.value.trip
+        if (t.origin != null && t.dest != null) planTrip()
+    }
 
     /** «موقعیت فعلی» as origin (the screen asks for the permission first). */
     fun useCurrentLocationAsOrigin() {
@@ -187,13 +212,14 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
                 val t = s.trip.copy(locatingOrigin = false)
                 s.copy(
                     trip = when (r) {
-                        is DeviceLocation.Result.Found -> t.copy(origin = TripEndpoint(TripText.CURRENT_LOCATION, r.point, isCurrentLocation = true), plan = null)
+                        is DeviceLocation.Result.Found -> t.copy(origin = TripEndpoint(TripText.CURRENT_LOCATION, r.point, isCurrentLocation = true), plan = null, error = null)
                         DeviceLocation.Result.NoPermission -> t.copy(error = TripText.NEED_LOCATION)
                         DeviceLocation.Result.Disabled -> t.copy(error = TripText.LOCATION_OFF)
                         DeviceLocation.Result.Timeout -> t.copy(error = TripText.LOCATION_TIMEOUT)
                     },
                 )
             }
+            if (r is DeviceLocation.Result.Found) planIfReady()
         }
     }
 
@@ -241,8 +267,10 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(trip = it.trip.copy(loading = false, plan = plan)) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                _state.update { it.copy(trip = it.trip.copy(loading = false, error = TripText.ERROR)) }
+            } catch (e: Exception) {
+                // 0.12.0: say what went wrong in plain words (no connection vs. the service not answering).
+                val msg = if (e is java.net.UnknownHostException || e is java.net.ConnectException || e is java.net.NoRouteToHostException) TripText.ERROR_OFFLINE else TripText.ERROR
+                _state.update { it.copy(trip = it.trip.copy(loading = false, error = msg)) }
             }
         }
     }

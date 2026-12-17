@@ -17,6 +17,7 @@ object TripText {
     const val SWAP = "جابه‌جایی مبدأ و مقصد"
     const val PLAN = "بررسی هوای مسیر"
     const val PLANNING = "در حال مسیریابی و دریافت پیش‌بینی…"
+    fun progress(done: Int, total: Int): String = "دریافت پیش‌بینی ایستگاه‌ها: " + Fmt.int(done) + " از " + Fmt.int(total)
     const val SAME_PLACE = "مبدأ و مقصد یکی است."
     const val ESTIMATED = "تخمینی"
     const val ESTIMATED_NOTE = "مسیر جاده‌ای در دسترس نبود؛ فاصله و زمان تخمینی است (فاصلهٔ مستقیم × ۱٫۳ با میانگین ۸۰ کیلومتر بر ساعت)."
@@ -36,7 +37,15 @@ object TripText {
     const val OFF_ROUTE = "تا جاده"
     const val OBSERVED = "دیدبانی"
     const val CLOSE = "بستن"
-    const val ERROR = "بررسی مسیر ممکن نشد. اتصال اینترنت را بررسی کنید."
+    const val ERROR = "پاسخی برای مسیر نرسید؛ کمی بعد «تلاش دوباره» را بزنید."
+    const val ERROR_OFFLINE = "اینترنت وصل نیست؛ پس از اتصال «تلاش دوباره» را بزنید."
+    const val RETRY = "تلاش دوباره"
+    const val EDIT = "تغییر"
+    const val RECENT = "انتخاب‌های اخیر"
+    const val NO_MATCH = "چیزی پیدا نشد؛ نام شهر را کوتاه‌تر بنویسید."
+    const val PICK_BOTH = "مبدأ و مقصد را انتخاب کنید تا هوای مسیر بررسی شود."
+    const val SHOW_LEGEND = "راهنمای نقشه"
+    const val HIDE_LEGEND = "بستن راهنما"
     const val PICK_HINT = "جستجوی شهر یا ایستگاه…"
     const val NEED_LOCATION = "برای «موقعیت فعلی» اجازهٔ موقعیت لازم است."
     const val DEPART_NOW = "حرکت: اکنون"
@@ -73,5 +82,7 @@ object TripText {
         STATIONS_ON_ROUTE, NO_STATIONS, NOW, AT_ARRIVAL, NO_FORECAST, HAZARDS, NO_HAZARDS, VIEW_MAP, VIEW_LIST,
         FROM_ORIGIN, OFF_ROUTE, OBSERVED, CLOSE, ERROR, PICK_HINT, NEED_LOCATION, DEPART_NOW, WARNINGS,
         LEGEND_ROUTE, LEGEND_HAZARD, LEGEND_ESTIMATED, LEGEND_GROUP,
+        ERROR_OFFLINE, RETRY, EDIT, RECENT, NO_MATCH, PICK_BOTH, SHOW_LEGEND, HIDE_LEGEND, progress(3, 11),
+        TripSummary.SAFE, TripSummary.SAFE_NOTE, TripSummary.UNKNOWN, TripSummary.UNKNOWN_NOTE, TripSummary.NO_STATIONS_TITLE,
     )
 }

@@ -27,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -38,6 +37,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,71 +101,96 @@ fun TripScreen(
     val trip = state.trip
     var picking by rememberSaveable { mutableStateOf(0) } // 0 none, 1 origin, 2 destination
     var showList by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf<TripStop?>(null) }
+    val plan = trip.plan
+    // 0.12.0: once a result is shown the endpoints fold into one line, so the verdict and the map get the room.
+    val compact = plan != null && !editing && !trip.loading
     Box(Modifier.fillMaxSize().background(p.bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = p.ink) }
-                Text(TripText.TRIP, color = p.ink, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                Text(TripText.TRIP, color = p.ink, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).semantics { heading() })
             }
             HeaderLattice()
             OrsiCard(Modifier.padding(horizontal = 12.dp), padding = 10) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        EndpointRow(TripText.ORIGIN, trip.origin, if (p.night) Pane.EMERALD_LIGHT else Pane.EMERALD, trip.locatingOrigin) { picking = 1 }
-                        Spacer(Modifier.height(6.dp))
-                        EndpointRow(TripText.DESTINATION, trip.dest, HAZARD_RED, false) { picking = 2 }
-                    }
-                    IconButton(onClick = onSwap) { Icon(Icons.Filled.Refresh, contentDescription = TripText.SWAP, tint = p.inkDim) }
-                }
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = onPlan,
-                    enabled = trip.origin != null && trip.dest != null && !trip.loading,
-                    colors = ButtonDefaults.buttonColors(containerColor = p.warm, contentColor = if (p.night) p.bg else Color.White),
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(TripText.PLAN, fontWeight = FontWeight.Bold) }
-                if (trip.loading) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(TripText.PLANNING, color = p.inkDim, style = MaterialTheme.typography.bodySmall)
-                    if (trip.progressTotal > 0) {
-                        LatticeLoading(
-                            progress = (trip.progressDone / trip.progressTotal.toFloat()).coerceIn(0f, 1f),
-                            modifier = Modifier.padding(top = 4.dp),
+                if (compact) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            (trip.origin?.name ?: "") + "  ←  " + (trip.dest?.name ?: ""),
+                            color = p.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = onSwap) { SwapGlyph(p.inkDim) }
+                        Text(
+                            TripText.EDIT, color = p.warm, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { editing = true }.padding(horizontal = 10.dp, vertical = 8.dp),
                         )
                     }
-                }
-                trip.error?.let {
-                    Spacer(Modifier.height(6.dp))
-                    Text(it, color = HAZARD_RED, style = MaterialTheme.typography.bodySmall)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            EndpointRow(TripText.ORIGIN, trip.origin, if (p.night) Pane.EMERALD_LIGHT else Pane.EMERALD, trip.locatingOrigin) { picking = 1 }
+                            Spacer(Modifier.height(6.dp))
+                            EndpointRow(TripText.DESTINATION, trip.dest, HAZARD_RED, false) { picking = 2 }
+                        }
+                        IconButton(onClick = { editing = false; onSwap() }) { SwapGlyph(p.inkDim) }
+                    }
+                    when {
+                        trip.loading -> {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                if (trip.progressTotal > 0) TripText.progress(trip.progressDone, trip.progressTotal) else TripText.PLANNING,
+                                color = p.inkDim, style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                            LatticeLoading(
+                                progress = if (trip.progressTotal > 0) (trip.progressDone / trip.progressTotal.toFloat()).coerceIn(0f, 1f) else null,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                        trip.error != null -> {
+                            Spacer(Modifier.height(6.dp))
+                            Text(trip.error, color = HAZARD_RED, style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                            if (trip.origin != null && trip.dest != null) PlanButton(TripText.RETRY, onPlan)
+                        }
+                        trip.origin == null || trip.dest == null -> {
+                            Spacer(Modifier.height(6.dp))
+                            Text(TripText.PICK_BOTH, color = p.inkDim, style = MaterialTheme.typography.bodySmall)
+                        }
+                        else -> PlanButton(TripText.PLAN) { editing = false; onPlan() }
+                    }
                 }
             }
-            trip.plan?.let { plan ->
+            if (plan != null && !trip.loading) {
                 Spacer(Modifier.height(8.dp))
-                Summary(plan, Modifier.padding(horizontal = 12.dp))
+                Verdict(plan, Modifier.padding(horizontal = 12.dp))
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill(TripText.VIEW_MAP, !showList) { showList = false }
                     Pill(TripText.VIEW_LIST, showList) { showList = true }
                 }
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
-                if (showList && trip.plan != null) {
-                    StopList(trip.plan, Modifier.fillMaxSize())
+                if (showList && plan != null && !trip.loading) {
+                    StopList(plan, Modifier.fillMaxSize())
                 } else {
-                    TripMap(
-                        plan = trip.plan,
-                        origin = trip.origin,
-                        dest = trip.dest,
-                        onStop = { selected = it },
-                        modifier = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 6.dp)
-                            .navigationBarsPadding().padding(bottom = 8.dp).clip(RoundedCornerShape(18.dp)),
-                    )
+                    Column(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 8.dp)) {
+                        TripMap(
+                            plan = plan,
+                            origin = trip.origin,
+                            dest = trip.dest,
+                            onStop = { selected = it },
+                            modifier = Modifier.fillMaxWidth().weight(1f).padding(start = 12.dp, end = 12.dp, top = 6.dp)
+                                .clip(RoundedCornerShape(18.dp)),
+                        )
+                        // 0.12.0: the legend sits under the map, so it never covers the origin chip or a station.
+                        if (plan != null) TripLegend(plan.route.estimated, plan.stops.size > 1, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                    }
                     selected?.let { s ->
-                        // 0.10.1: the tapped station opens as a card docked at the bottom of the map (sheet-like), above the attribution.
-                        Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 34.dp)) {
+                        Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 64.dp)) {
                             OrsiCard(padding = 10) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.weight(1f)) { StopBody(s, trip.plan?.departMillis ?: 0L) }
+                                    Box(Modifier.weight(1f)) { StopBody(s, plan?.departMillis ?: 0L) }
                                     IconButton(onClick = { selected = null }) { Icon(Icons.Filled.Close, contentDescription = TripText.CLOSE, tint = p.inkDim) }
                                 }
                             }
@@ -171,11 +203,37 @@ fun TripScreen(
     if (picking != 0) {
         StationPickerDialog(
             stations = state.stations,
+            recent = trip.recent,
             allowCurrent = picking == 1,
-            onCurrent = { picking = 0; onCurrentLocation() },
-            onPick = { st -> if (picking == 1) onOrigin(st) else onDest(st); picking = 0; selected = null },
+            onCurrent = { picking = 0; editing = false; onCurrentLocation() },
+            onPick = { st -> if (picking == 1) onOrigin(st) else onDest(st); picking = 0; editing = false; selected = null },
             onDismiss = { picking = 0 },
         )
+    }
+}
+
+@Composable
+private fun PlanButton(text: String, onClick: () -> Unit) {
+    val p = LocalOrsi.current
+    Spacer(Modifier.height(8.dp))
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(containerColor = p.warm, contentColor = if (p.night) p.bg else Color.White),
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(text, fontWeight = FontWeight.Bold) }
+}
+
+/** Two opposed arrows (swap origin and destination); a drawn line glyph like the drawer icons. */
+@Composable
+private fun SwapGlyph(color: Color) {
+    androidx.compose.foundation.Canvas(Modifier.size(22.dp).semantics { contentDescription = TripText.SWAP }) {
+        val w = size.width
+        val h = size.height
+        val st = 1.8.dp.toPx()
+        fun l(x1: Float, y1: Float, x2: Float, y2: Float) =
+            drawLine(color, androidx.compose.ui.geometry.Offset(x1 * w, y1 * h), androidx.compose.ui.geometry.Offset(x2 * w, y2 * h), st, androidx.compose.ui.graphics.StrokeCap.Round)
+        l(0.32f, 0.85f, 0.32f, 0.15f); l(0.32f, 0.15f, 0.14f, 0.34f); l(0.32f, 0.15f, 0.50f, 0.34f)
+        l(0.68f, 0.15f, 0.68f, 0.85f); l(0.68f, 0.85f, 0.50f, 0.66f); l(0.68f, 0.85f, 0.86f, 0.66f)
     }
 }
 
@@ -184,7 +242,7 @@ private fun EndpointRow(label: String, ep: TripEndpoint?, dot: Color, busy: Bool
     val p = LocalOrsi.current
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.bg.copy(alpha = 0.6f)).clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
@@ -192,8 +250,10 @@ private fun EndpointRow(label: String, ep: TripEndpoint?, dot: Color, busy: Bool
         Text(label, color = p.inkDim, style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(44.dp))
         Text(
             if (busy) TripText.LOCATING else ep?.name ?: TripText.CHOOSE,
-            color = if (ep == null) p.inkFaint else p.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+            color = if (ep == null) p.inkDim else p.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f),
         )
+        Icon(Icons.Filled.Search, contentDescription = null, tint = p.inkDim, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -209,32 +269,42 @@ private fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
     )
 }
 
+/** 0.12.0: the verdict first («مسیر از نظر هوا امن است» / «برف از قدس تا نطنز»), then distance and the other hazards. */
 @Composable
-private fun Summary(plan: TripPlan, modifier: Modifier) {
+private fun Verdict(plan: TripPlan, modifier: Modifier) {
     val p = LocalOrsi.current
+    val v = TripSummary.verdict(plan)
+    val tone = when (v.level) {
+        TripSummary.Level.SAFE -> if (p.night) Pane.EMERALD_LIGHT else Pane.EMERALD
+        TripSummary.Level.CAUTION -> if (p.night) Pane.AMBER_LIGHT else Pane.AMBER
+        TripSummary.Level.DANGER -> HAZARD_RED
+        TripSummary.Level.UNKNOWN -> p.inkDim
+    }
     OrsiCard(modifier, padding = 10) {
-        // 0.10.1: three equal columns; before, the «estimated» suffix squeezed the last column to one word per line.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Fact(TripText.DISTANCE, TripText.km(plan.route.distanceKm) + if (plan.route.estimated) " · " + TripText.ESTIMATED else "", Modifier.weight(1f))
-            Fact(TripText.DURATION, TripText.hours(plan.route.durationH) + if (plan.route.estimated) " · " + TripText.ESTIMATED else "", Modifier.weight(1f))
-            Fact(TripText.WINDOW, TripText.windowHours(plan.windowH), Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+            Box(Modifier.size(width = 5.dp, height = 28.dp).clip(RoundedCornerShape(3.dp)).background(tone))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                // amber is too light for text on paper (AA), so caution titles stay in ink; the bar carries the colour.
+                Text(v.title, color = if (v.level == TripSummary.Level.SAFE || v.level == TripSummary.Level.DANGER) tone else p.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(TripSummary.distanceLine(plan.route), color = p.inkDim, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        val more = v.lines.drop(1)
+        if (more.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            more.forEach { l ->
+                Text("• " + l.text, color = p.ink, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        when (v.level) {
+            TripSummary.Level.SAFE -> Text(TripSummary.SAFE_NOTE, color = p.inkDim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
+            TripSummary.Level.UNKNOWN -> if (plan.stops.isEmpty()) Text(TripText.NO_STATIONS, color = p.inkDim, style = MaterialTheme.typography.bodySmall)
+                else Text(TripSummary.UNKNOWN_NOTE, color = p.inkDim, style = MaterialTheme.typography.bodySmall)
+            else -> {}
         }
         if (plan.route.estimated) {
             Text(TripText.ESTIMATED_NOTE, color = p.inkDim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
-        }
-        Spacer(Modifier.height(6.dp))
-        val hz = plan.hazards
-        if (hz.isEmpty()) {
-            Text(TripText.NO_HAZARDS, color = p.inkDim, style = MaterialTheme.typography.bodySmall)
-        } else {
-            Text(TripText.HAZARDS, color = p.ink, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            TripHazard.entries.filter { it in hz }.forEach { h ->
-                val where = plan.stops.filter { h in it.hazards }.joinToString("، ") { it.station.nameFa }
-                Text("⚠ " + h.label + ": " + where, color = HAZARD_RED, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        if (plan.stops.isEmpty()) {
-            Text(TripText.NO_STATIONS, color = p.inkDim, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -312,6 +382,7 @@ private fun StopBody(s: TripStop, departMillis: Long) {
 @Composable
 private fun StationPickerDialog(
     stations: List<Station>,
+    recent: List<String>,
     allowCurrent: Boolean,
     onCurrent: () -> Unit,
     onPick: (Station) -> Unit,
@@ -319,16 +390,22 @@ private fun StationPickerDialog(
 ) {
     val p = LocalOrsi.current
     var query by rememberSaveable { mutableStateOf("") }
-    val results = remember(stations, query) {
-        StationParsers.search(stations.filter { it.lat != null && it.lon != null }, query).sortedBy { it.nameFa }.take(120)
-    }
+    val usable = remember(stations) { stations.filter { it.lat != null && it.lon != null } }
+    // 0.12.0: ranked, Persian-tolerant search; before typing, the recent picks come first.
+    val results = remember(usable, query) { StationParsers.searchRanked(usable, query).take(120) }
+    val recentStations = remember(usable, recent) { recent.mapNotNull { id -> usable.firstOrNull { it.id == id } } }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.8f).clip(RoundedCornerShape(20.dp)).background(p.bg).imePadding().padding(12.dp)) {
             TextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text(TripText.PICK_HINT, color = p.inkFaint) },
+                placeholder = { Text(TripText.PICK_HINT, color = p.inkDim) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = p.inkDim) },
+                trailingIcon = if (query.isNotEmpty()) {
+                    { IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = TripText.CLOSE, tint = p.inkDim) } }
+                } else null,
                 singleLine = true,
                 shape = RoundedCornerShape(24.dp),
                 colors = TextFieldDefaults.colors(
@@ -336,11 +413,11 @@ private fun StationPickerDialog(
                     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
                     focusedTextColor = p.ink, unfocusedTextColor = p.ink, cursorColor = p.warm,
                 ),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
             Spacer(Modifier.height(6.dp))
             LazyColumn(Modifier.fillMaxSize()) {
-                if (allowCurrent) {
+                if (allowCurrent && query.isBlank()) {
                     item {
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onCurrent).padding(12.dp),
@@ -352,13 +429,31 @@ private fun StationPickerDialog(
                         }
                     }
                 }
-                items(results, key = { it.id }) { st ->
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onPick(st) }.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        Text(st.nameFa, color = p.ink, style = MaterialTheme.typography.titleSmall)
-                        Text(st.province, color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
-                    }
+                if (query.isBlank() && recentStations.isNotEmpty()) {
+                    item { PickerHeading(TripText.RECENT) }
+                    items(recentStations, key = { "r" + it.id }) { st -> PickerRow(st) { onPick(st) } }
+                    item { LatticeRule(Modifier.padding(vertical = 6.dp)) }
                 }
+                if (results.isEmpty()) {
+                    item { Text(TripText.NO_MATCH, color = p.inkDim, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp)) }
+                }
+                items(results, key = { it.id }) { st -> PickerRow(st) { onPick(st) } }
             }
         }
+    }
+}
+
+@Composable
+private fun PickerHeading(text: String) {
+    val p = LocalOrsi.current
+    Text(text, color = p.inkDim, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).semantics { heading() })
+}
+
+@Composable
+private fun PickerRow(st: Station, onClick: () -> Unit) {
+    val p = LocalOrsi.current
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Text(st.nameFa, color = p.ink, style = MaterialTheme.typography.titleSmall)
+        Text(st.province, color = p.inkDim, style = MaterialTheme.typography.labelSmall)
     }
 }

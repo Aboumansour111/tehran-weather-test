@@ -102,6 +102,50 @@ object StationParsers {
         return stations.filter { key(it.nameFa).contains(q) || it.nameEn.lowercase().replace(" ", "").contains(q) || key(it.province).contains(q) }
     }
 
+    /**
+     * 0.12.0 trip picker: Persian-tolerant search (آ/ا، ة/ه، ئ/ی، اعراب، نیم‌فاصله، ارقام فارسی) ranked by match:
+     * exact name, name prefix, word prefix, anywhere in the name, English name, province. Shorter names first in a tier.
+     */
+    fun searchRanked(stations: List<Station>, query: String): List<Station> {
+        val q = loose(query)
+        if (q.isEmpty()) return stations.sortedBy { it.nameFa }
+        return stations.mapNotNull { st ->
+            val n = loose(st.nameFa)
+            val rank = when {
+                n == q -> 0
+                n.startsWith(q) -> 1
+                st.nameFa.split(' ', '-', '\u200c', '(').any { loose(it).startsWith(q) } -> 2
+                n.contains(q) -> 3
+                st.nameEn.lowercase().replace(" ", "").contains(q) -> 4
+                loose(st.province).contains(q) -> 5
+                else -> return@mapNotNull null
+            }
+            Triple(rank, n.length, st)
+        }.sortedWith(compareBy<Triple<Int, Int, Station>>({ it.first }, { it.second }, { it.third.nameFa })).map { it.third }
+    }
+
+    private val MARKS = Regex("[\\u064B-\\u065F\\u0670\\u0640\\u200c\\u200d\\s\\-_.()]")
+
+    /** Folding used by [searchRanked]. */
+    internal fun loose(s: String): String {
+        val sb = StringBuilder()
+        for (ch in MARKS.replace(s, "")) {
+            sb.append(
+                when (ch) {
+                    'آ', 'أ', 'إ', 'ٱ' -> 'ا'
+                    'ة' -> 'ه'
+                    'ؤ' -> 'و'
+                    'ئ', 'ي', 'ى' -> 'ی'
+                    'ك' -> 'ک'
+                    in '۰'..'۹' -> '0' + (ch - '۰')
+                    in '٠'..'٩' -> '0' + (ch - '٠')
+                    else -> ch.lowercaseChar()
+                },
+            )
+        }
+        return sb.toString()
+    }
+
     /** Provinces in Persian alphabetical order, stations sorted by name inside each. */
     fun groupByProvince(stations: List<Station>): List<Pair<String, List<Station>>> =
         stations.groupBy { it.province }
