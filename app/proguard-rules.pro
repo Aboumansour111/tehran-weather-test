@@ -34,3 +34,6 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+
+# --- osmdroid (trip map, 0.10.0): no reflection on our side; silence optional references.
+-dontwarn org.osmdroid.**

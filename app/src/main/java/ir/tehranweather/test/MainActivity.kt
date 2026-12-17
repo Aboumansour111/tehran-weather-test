@@ -5,6 +5,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import ir.tehranweather.test.data.DeviceLocation
+import ir.tehranweather.test.ui.TripScreen
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -54,6 +58,33 @@ class MainActivity : ComponentActivity() {
                 val forced = if (BuildConfig.DEBUG) intent?.getStringExtra("orsi_theme") else null
                 val night = when (forced) { "day" -> false; "night" -> true; else -> !isDay(state.snapshot) }
                 val reduceMotion = rememberReduceMotion()
+                // 0.10.0: location for «موقعیت من» (nearest station) and «موقعیت فعلی» (trip origin). Foreground only.
+                val forTrip = androidx.compose.runtime.remember { booleanArrayOf(false) }
+                val locLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+                    val ok = res.values.any { it }
+                    if (forTrip[0]) { if (ok) vm.useCurrentLocationAsOrigin() else vm.tripLocationDenied() }
+                    else { if (ok) vm.locateNearest() else vm.locationDenied() }
+                }
+                val locate: (Boolean) -> Unit = { trip ->
+                    forTrip[0] = trip
+                    if (DeviceLocation.hasPermission(this@MainActivity)) {
+                        if (trip) vm.useCurrentLocationAsOrigin() else vm.locateNearest()
+                    } else {
+                        runCatching { locLauncher.launch(DeviceLocation.PERMISSIONS) }
+                    }
+                }
+                LaunchedEffect(Unit) {
+                    // First launch: ask once, the manual picker stays underneath as the fallback.
+                    // `--ez orsi_skip_location true` (CI screenshots / smoke test) keeps the system dialog away.
+                    val skip = intent?.getBooleanExtra("orsi_skip_location", false) == true
+                    if (vm.shouldAutoAskLocation && !skip) {
+                        vm.markLocationAsked()
+                        locate(false)
+                    }
+                    // Debug builds only: `--es orsi_trip <originId>,<destId>` opens trip mode with a plan (CI screenshots).
+                    val t = if (BuildConfig.DEBUG) intent?.getStringExtra("orsi_trip") else null
+                    if (t != null && t.contains(',')) vm.planTripByIds(t.substringBefore(','), t.substringAfter(','))
+                }
                 LaunchedEffect(night) {
                     // Day paper needs dark status-bar icons; night ink needs light ones.
                     val bar = if (night) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
@@ -80,12 +111,23 @@ class MainActivity : ComponentActivity() {
                                 onOpenWarmest = { vm.openExtremes(Screen.WARMEST) },
                                 onOpenDetails = vm::openDetails,
                                 onOpenMap = vm::openMap,
+                                onOpenTrip = vm::openTrip,
                             )
                             Screen.STATIONS -> StationsScreen(
                                 state = state,
                                 onBack = { vm.open(Screen.HOME) },
                                 onSelect = vm::selectStation,
                                 onToggleFavorite = vm::toggleFavorite,
+                                onLocate = { locate(false) },
+                            )
+                            Screen.TRIP -> TripScreen(
+                                state = state,
+                                onBack = { vm.open(Screen.HOME) },
+                                onOrigin = vm::setTripOrigin,
+                                onDest = vm::setTripDest,
+                                onCurrentLocation = { locate(true) },
+                                onSwap = vm::swapTrip,
+                                onPlan = vm::planTrip,
                             )
                             Screen.PICK -> StationsScreen(
                                 state = state,
@@ -93,6 +135,7 @@ class MainActivity : ComponentActivity() {
                                 onSelect = vm::selectStation,
                                 onToggleFavorite = vm::toggleFavorite,
                                 title = UiText.PICK_STATION,
+                                onLocate = { locate(false) },
                             )
                             Screen.ABOUT -> AboutScreen(onBack = { vm.open(Screen.HOME) })
                             Screen.COLDEST, Screen.WARMEST -> ExtremesScreen(

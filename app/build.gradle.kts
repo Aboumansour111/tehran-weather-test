@@ -78,6 +78,8 @@ dependencies {
     implementation(libs.okhttp)
     // Tapsell Plus (standard banner only). Same SDK/version as Harf-be-Harf; resolved from Maven Central.
     implementation(libs.tapsell.plus)
+    // 0.10.0 trip map: OpenStreetMap tiles, no API key, no Play Services.
+    implementation(libs.osmdroid.android)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
 }

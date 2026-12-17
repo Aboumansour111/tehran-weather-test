@@ -151,6 +151,7 @@ fun HomeScreen(
     onOpenWarmest: () -> Unit = {},
     onOpenDetails: () -> Unit = {},
     onOpenMap: () -> Unit = {},
+    onOpenTrip: () -> Unit = {},
 ) {
     val p = LocalOrsi.current
     val snap = state.snapshot
@@ -181,6 +182,7 @@ fun HomeScreen(
                     DrawerEntry(UiText.WARMEST_NOW, p.warm) { closeThen(onOpenWarmest) }
                     DrawerEntry(UiText.DETAILS, p.panes[0]) { closeThen(onOpenDetails) }
                     DrawerEntry(UiText.MAP, p.panes[1]) { closeThen(onOpenMap) }
+                    DrawerEntry(TripText.TRIP, p.warm) { closeThen(onOpenTrip) }
                     DrawerEntry(UiText.ABOUT, p.panes[3]) { closeThen(onOpenAbout) }
                 }
             }
