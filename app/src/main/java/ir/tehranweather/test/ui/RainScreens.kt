@@ -302,7 +302,8 @@ private fun RecordLeader(r: RainRecord, onSelect: (Station) -> Unit) {
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(Fmt.decimal1(r.mm), color = p.cool, fontFamily = Display, fontSize = 44.sp)
-                Text(RainText.UNIT, color = p.inkDim, style = MaterialTheme.typography.labelMedium)
+                // 0.12.0: the organisation's intensity word under the amount (ناچیز … سهمگین).
+                Text(RainText.UNIT + " · " + ir.tehranweather.test.data.RainIntensity.label(r.mm), color = p.inkDim, style = MaterialTheme.typography.labelMedium)
             }
         }
     }

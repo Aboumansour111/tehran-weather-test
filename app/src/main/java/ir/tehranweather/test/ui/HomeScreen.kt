@@ -1,6 +1,9 @@
 package ir.tehranweather.test.ui
 
 import ir.tehranweather.test.data.IrimoBoard
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.remember
 
 import androidx.compose.animation.core.LinearEasing
@@ -327,7 +330,7 @@ private fun HomeBody(
                     }
                 } else {
                     if (snap.hourly.count { it.tempC != null } >= 6) item { HourlyCard(snap.hourly, Modifier.padding(horizontal = 12.dp)) }
-                    item { ForecastCard(snap, state.forecastSource, onSource, Modifier.padding(horizontal = 12.dp)) }
+                    item { ForecastCard(snap, state.forecastSource, onSource, Modifier.padding(horizontal = 12.dp), state.station?.nameFa) }
                     item { Tiles(snap, Modifier.padding(horizontal = 12.dp)) }
                 }
                 item { AdSlot(AdPlacement.HOME_BOTTOM) }
@@ -718,7 +721,7 @@ private fun SourceTabs(selected: ForecastSource?, onSource: (ForecastSource?) ->
 }
 
 @Composable
-private fun ForecastCard(s: WeatherSnapshot, source: ForecastSource?, onSource: (ForecastSource?) -> Unit, modifier: Modifier) {
+private fun ForecastCard(s: WeatherSnapshot, source: ForecastSource?, onSource: (ForecastSource?) -> Unit, modifier: Modifier, stationName: String? = null) {
     val p = LocalOrsi.current
     val days = ForecastMerge.merge(s.irimoForecast, s.daily, todayIsoTehran())
     val range = ForecastMerge.range(days)
@@ -747,6 +750,26 @@ private fun ForecastCard(s: WeatherSnapshot, source: ForecastSource?, onSource: 
         Spacer(Modifier.height(8.dp))
         val today = todayIsoTehran()
         shown.forEach { d -> DayRow(d, source, range, d.date == today) }
+        // 0.12.0: copy or share the organisation's forecast text (never the model's numbers).
+        ShareText.forecast(stationName, s.irimoForecast)?.let { text -> if (source != ForecastSource.MODEL) ShareRow(text) }
+    }
+}
+
+@Composable
+private fun ShareRow(text: String) {
+    val p = LocalOrsi.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var copied by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = {
+            val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+            cm?.setPrimaryClip(android.content.ClipData.newPlainText(ShareText.TITLE, text))
+            copied = true
+        }) { Text(if (copied) ShareText.COPIED else ShareText.COPY, color = p.ink) }
+        TextButton(onClick = {
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, text) }
+            runCatching { ctx.startActivity(android.content.Intent.createChooser(send, ShareText.SHARE)) }
+        }) { Text(ShareText.SHARE, color = p.ink) }
     }
 }
 
