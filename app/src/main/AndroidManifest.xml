@@ -5,6 +5,13 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Required by the Tapsell ad SDK (banner requests check connectivity). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 0.10.0: one-shot foreground position for the nearest station and the trip origin (platform LocationManager,
+         no Play Services). Never background location. Optional hardware so stores do not filter devices. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
     <!-- Tapsell declares AD_ID itself but documents it as optional; not required for banners, so it is stripped. -->
     <uses-permission
         android:name="com.google.android.gms.permission.AD_ID"

@@ -4,6 +4,12 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ir.tehranweather.test.data.DetailsParser
+import ir.tehranweather.test.data.DeviceLocation
+import ir.tehranweather.test.data.Geo
+import ir.tehranweather.test.data.TripEndpoint
+import ir.tehranweather.test.data.TripMath
+import ir.tehranweather.test.data.TripPlan
+import ir.tehranweather.test.data.TripWeather
 import ir.tehranweather.test.data.ExtremesResult
 import ir.tehranweather.test.data.MapLayer
 import ir.tehranweather.test.data.NationalMap
@@ -25,7 +31,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** PICK = first-launch onboarding station picker (no saved station yet). */
-enum class Screen { HOME, STATIONS, ABOUT, PICK, COLDEST, WARMEST, DETAILS, MAP }
+enum class Screen { HOME, STATIONS, ABOUT, PICK, COLDEST, WARMEST, DETAILS, MAP, TRIP }
 
 /** Shared state of the coldest/warmest screens (one sweep serves both). */
 data class ExtremesUi(
@@ -47,6 +53,21 @@ data class DetailsUi(
     val offline: Boolean = false,
 )
 
+/** «موقعیت من»: a one-shot lookup of the nearest station. [message] explains a fallback to the manual picker. */
+data class LocateUi(val busy: Boolean = false, val message: String? = null)
+
+/** Trip mode (0.10.0). */
+data class TripUi(
+    val origin: TripEndpoint? = null,
+    val dest: TripEndpoint? = null,
+    val loading: Boolean = false,
+    val locatingOrigin: Boolean = false,
+    val progressDone: Int = 0,
+    val progressTotal: Int = 0,
+    val plan: TripPlan? = null,
+    val error: String? = null,
+)
+
 /** null forecastSource = side-by-side comparison. */
 data class WeatherUiState(
     val loading: Boolean = false,
@@ -61,6 +82,8 @@ data class WeatherUiState(
     val extremes: ExtremesUi = ExtremesUi(),
     val details: DetailsUi = DetailsUi(),
     val mapLayer: MapLayer = MapLayer.CLOUD,
+    val locate: LocateUi = LocateUi(),
+    val trip: TripUi = TripUi(),
 )
 
 /** Pure state reduction after a refresh; unit-tested. A refresh for another station is ignored. */
@@ -84,6 +107,131 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
     private var publicLoadedAt = 0L
     private var extremesJob: Job? = null
     private var detailsJob: Job? = null
+    private var locateJob: Job? = null
+    private var tripJob: Job? = null
+
+    /** First launch with no saved station: ask for location once (the picker stays as the fallback). */
+    val shouldAutoAskLocation: Boolean get() = startScreen == Screen.PICK && !prefs.locationAsked
+
+    fun markLocationAsked() { prefs.locationAsked = true }
+
+    /** The user refused the permission: stay on (or go back to) the manual picker with a short note. */
+    fun locationDenied() = _state.update { it.copy(locate = LocateUi(message = TripText.LOCATION_DENIED)) }
+
+    /** Finds the device position (platform LocationManager) and opens the nearest station; failures leave the picker. */
+    fun locateNearest() {
+        if (locateJob?.isActive == true) return
+        locateJob = viewModelScope.launch {
+            _state.update { it.copy(locate = LocateUi(busy = true)) }
+            val msg: String? = when (val r = DeviceLocation.current(getApplication())) {
+                is DeviceLocation.Result.Found -> {
+                    val stations = _state.value.stations.ifEmpty { repo.stations() }
+                    val near = Geo.nearestStation(r.point, stations)
+                    if (near == null) TripText.NO_NEARBY
+                    else {
+                        selectStation(near.first)
+                        TripText.nearest(near.first.nameFa, near.second)
+                    }
+                }
+                DeviceLocation.Result.NoPermission -> TripText.LOCATION_DENIED
+                DeviceLocation.Result.Disabled -> TripText.LOCATION_OFF
+                DeviceLocation.Result.Timeout -> TripText.LOCATION_TIMEOUT
+            }
+            _state.update { it.copy(locate = LocateUi(busy = false, message = msg)) }
+        }
+    }
+
+    // ---- trip mode -----------------------------------------------------------------------------
+
+    fun openTrip() {
+        _state.update { s ->
+            val origin = s.trip.origin ?: s.station?.let { endpointOf(it) }
+            s.copy(screen = Screen.TRIP, trip = s.trip.copy(origin = origin))
+        }
+        loadPublicReadingsIfOld()
+    }
+
+    fun endpointOf(st: Station): TripEndpoint? {
+        val c = Geo.coordsOf(st) ?: return null
+        return TripEndpoint(st.nameFa, c, stationId = st.id)
+    }
+
+    fun setTripOrigin(st: Station) = _state.update { it.copy(trip = it.trip.copy(origin = endpointOf(st), plan = null, error = null)) }
+
+    fun setTripDest(st: Station) = _state.update { it.copy(trip = it.trip.copy(dest = endpointOf(st), plan = null, error = null)) }
+
+    fun swapTrip() = _state.update { it.copy(trip = it.trip.copy(origin = it.trip.dest, dest = it.trip.origin, plan = null, error = null)) }
+
+    /** «موقعیت فعلی» as origin (the screen asks for the permission first). */
+    fun useCurrentLocationAsOrigin() {
+        viewModelScope.launch {
+            _state.update { it.copy(trip = it.trip.copy(locatingOrigin = true, error = null)) }
+            val r = DeviceLocation.current(getApplication())
+            _state.update { s ->
+                val t = s.trip.copy(locatingOrigin = false)
+                s.copy(
+                    trip = when (r) {
+                        is DeviceLocation.Result.Found -> t.copy(origin = TripEndpoint(TripText.CURRENT_LOCATION, r.point, isCurrentLocation = true), plan = null)
+                        DeviceLocation.Result.NoPermission -> t.copy(error = TripText.NEED_LOCATION)
+                        DeviceLocation.Result.Disabled -> t.copy(error = TripText.LOCATION_OFF)
+                        DeviceLocation.Result.Timeout -> t.copy(error = TripText.LOCATION_TIMEOUT)
+                    },
+                )
+            }
+        }
+    }
+
+    fun tripLocationDenied() = _state.update { it.copy(trip = it.trip.copy(error = TripText.NEED_LOCATION)) }
+
+    /**
+     * Road route (OSRM, or the straight-line estimate), stations within 25 km of it ordered from the origin,
+     * ETA at each, and for each the model forecast now and at arrival (window = duration + ~50%).
+     */
+    fun planTrip() {
+        val o = _state.value.trip.origin ?: return
+        val d = _state.value.trip.dest ?: return
+        if (Geo.haversineKm(o.point, d.point) < 1.0) {
+            _state.update { it.copy(trip = it.trip.copy(error = TripText.SAME_PLACE, plan = null)) }
+            return
+        }
+        tripJob?.cancel()
+        tripJob = viewModelScope.launch {
+            _state.update { it.copy(trip = it.trip.copy(loading = true, error = null, plan = null, progressDone = 0, progressTotal = 0)) }
+            try {
+                val route = repo.route(o.point, d.point)
+                val stations = _state.value.stations.ifEmpty { repo.stations() }
+                val along = TripMath.thin(TripMath.stationsAlongRoute(route.points, stations), route.distanceKm)
+                val depart = System.currentTimeMillis()
+                val windowH = TripMath.windowHours(route.durationH)
+                val margin = windowH - route.durationH
+                val observed = _state.value.publicReadings.ifEmpty { repo.publicReadings() }
+                _state.update { it.copy(trip = it.trip.copy(progressTotal = along.size)) }
+                val stops = along.mapIndexed { i, rs ->
+                    val eta = TripMath.etaMillis(depart, rs.alongKm, route.distanceKm, route.durationH)
+                    val steps = repo.modelSteps(rs.station.lat ?: 0.0, rs.station.lon ?: 0.0)
+                    _state.update { it.copy(trip = it.trip.copy(progressDone = i + 1)) }
+                    TripWeather.stop(rs, eta, depart, margin, steps, observed[rs.station.id]?.tempC)
+                }
+                val plan = TripPlan(o, d, route, depart, windowH, stops)
+                _state.update { it.copy(trip = it.trip.copy(loading = false, plan = plan)) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update { it.copy(trip = it.trip.copy(loading = false, error = TripText.ERROR)) }
+            }
+        }
+    }
+
+    /** Debug/screenshot hook: plan a trip between two station ids straight away. */
+    fun planTripByIds(originId: String, destId: String) {
+        viewModelScope.launch {
+            val list = _state.value.stations.ifEmpty { repo.stations() }
+            val o = list.firstOrNull { it.id == originId } ?: return@launch
+            val d = list.firstOrNull { it.id == destId } ?: return@launch
+            _state.update { it.copy(stations = list, screen = Screen.TRIP, trip = TripUi(origin = endpointOf(o), dest = endpointOf(d))) }
+            planTrip()
+        }
+    }
 
     init {
         viewModelScope.launch {

@@ -21,7 +21,13 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_FAV, null)?.split(',')?.filter { it.isNotBlank() } ?: listOf(StationParsers.DEFAULT_STATION_ID)
         set(v) = sp.edit().putString(KEY_FAV, v.distinct().joinToString(",")).apply()
 
+    /** 0.10.0: the first-launch location prompt was shown once (never asked again automatically). */
+    var locationAsked: Boolean
+        get() = sp.getBoolean(KEY_LOC_ASKED, false)
+        set(v) = sp.edit().putBoolean(KEY_LOC_ASKED, v).apply()
+
     private companion object {
+        const val KEY_LOC_ASKED = "location_asked"
         const val KEY_LAST = "last_station"
         const val KEY_FAV = "favorites"
     }

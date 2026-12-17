@@ -28,6 +28,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
@@ -61,6 +64,8 @@ fun StationsScreen(
     onSelect: (Station) -> Unit,
     onToggleFavorite: (String) -> Unit,
     title: String = UiText.STATIONS,
+    /** 0.10.0: «موقعیت من» (nearest station). Null hides the button. */
+    onLocate: (() -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var openProvinces by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -79,7 +84,19 @@ fun StationsScreen(
                 } else {
                     Spacer(Modifier.width(12.dp))
                 }
-                Text(title, color = p.ink, style = MaterialTheme.typography.headlineSmall)
+                Text(title, color = p.ink, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                if (onLocate != null) {
+                    TextButton(onClick = onLocate, enabled = !state.locate.busy) {
+                        if (state.locate.busy) CircularProgressIndicator(Modifier.size(18.dp), color = p.warm, strokeWidth = 2.dp)
+                        else Icon(Icons.Filled.LocationOn, contentDescription = null, tint = p.warm)
+                        Spacer(Modifier.width(6.dp))
+                        Text(TripText.MY_LOCATION, color = p.ink)
+                    }
+                }
+            }
+            val note = if (state.locate.busy) TripText.LOCATING else state.locate.message
+            if (onLocate != null && note != null) {
+                Text(note, color = p.inkDim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp))
             }
             TextField(
                 value = query,
