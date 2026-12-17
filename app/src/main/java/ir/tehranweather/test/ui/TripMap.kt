@@ -243,6 +243,8 @@ fun TripMap(
             TripText.OSM_ATTRIBUTION,
             color = Color(0xFF1D2230),
             fontSize = 10.sp,
+            // Latin text inside the RTL app: force LTR so «©» stays in front of the name.
+            style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
             modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).clip(RoundedCornerShape(6.dp))
                 .background(Color.White.copy(alpha = 0.85f)).padding(horizontal = 6.dp, vertical = 2.dp),
         )
