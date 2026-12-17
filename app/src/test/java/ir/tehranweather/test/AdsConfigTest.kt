@@ -26,9 +26,10 @@ class AdsConfigTest {
         assertEquals(setOf("HomeScreen.kt", "StationsScreen.kt", "DetailsScreen.kt", "ExtremesScreen.kt"), used)
     }
 
-    @Test fun noAdIdOrLocationPermission() {
+    /** 0.10.0: foreground location is allowed (nearest station, trip origin); background location and phone state never. */
+    @Test fun noAdIdBackgroundLocationOrPhonePermission() {
         val manifest = File("src/main/AndroidManifest.xml").readText()
         assertTrue(manifest.contains("com.google.android.gms.permission.AD_ID\"\n        tools:node=\"remove\""))
-        assertTrue(!manifest.contains("LOCATION") && !manifest.contains("READ_PHONE_STATE"))
+        assertTrue(!manifest.contains("ACCESS_BACKGROUND_LOCATION") && !manifest.contains("READ_PHONE_STATE"))
     }
 }

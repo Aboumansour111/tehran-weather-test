@@ -50,12 +50,19 @@ class OrsiDesignTest {
         assertTrue(Spline.segments(floatArrayOf(1f), floatArrayOf(1f)).isEmpty())
     }
 
-    /** 0.8.8: Tapsell needs ACCESS_NETWORK_STATE; the SDK-declared AD_ID is stripped; nothing else is declared. */
-    @Test fun manifestKeepsOnlyInternetAndNetworkStatePermissions() {
+    /**
+     * 0.8.8: Tapsell needs ACCESS_NETWORK_STATE; the SDK-declared AD_ID is stripped.
+     * 0.10.0: plus foreground coarse/fine location (owner request: nearest station, trip origin). Nothing else.
+     */
+    @Test fun manifestKeepsOnlyInternetNetworkStateAndForegroundLocation() {
         val m = File("src/main/AndroidManifest.xml").readText()
         val tags = Regex("<uses-permission[^>]*>").findAll(m).map { it.value }.toList()
         val name = { t: String -> Regex("android:name=\"([^\"]+)\"").find(t)!!.groupValues[1] }
-        assertEquals(listOf("android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"),
+        assertEquals(
+            listOf(
+                "android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE",
+                "android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION",
+            ),
             tags.filterNot { it.contains("tools:node=\"remove\"") }.map(name))
         assertEquals(listOf("com.google.android.gms.permission.AD_ID"), tags.filter { it.contains("tools:node=\"remove\"") }.map(name))
     }
