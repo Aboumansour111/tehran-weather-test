@@ -211,10 +211,11 @@ private fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
 private fun Summary(plan: TripPlan, modifier: Modifier) {
     val p = LocalOrsi.current
     OrsiCard(modifier, padding = 10) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Fact(TripText.DISTANCE, TripText.km(plan.route.distanceKm) + if (plan.route.estimated) " · " + TripText.ESTIMATED else "")
-            Fact(TripText.DURATION, TripText.hours(plan.route.durationH) + if (plan.route.estimated) " · " + TripText.ESTIMATED else "")
-            Fact(TripText.WINDOW, TripText.windowHours(plan.windowH))
+        // 0.10.1: three equal columns; before, the «estimated» suffix squeezed the last column to one word per line.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Fact(TripText.DISTANCE, TripText.km(plan.route.distanceKm) + if (plan.route.estimated) " · " + TripText.ESTIMATED else "", Modifier.weight(1f))
+            Fact(TripText.DURATION, TripText.hours(plan.route.durationH) + if (plan.route.estimated) " · " + TripText.ESTIMATED else "", Modifier.weight(1f))
+            Fact(TripText.WINDOW, TripText.windowHours(plan.windowH), Modifier.weight(1f))
         }
         if (plan.route.estimated) {
             Text(TripText.ESTIMATED_NOTE, color = p.inkDim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
@@ -237,9 +238,9 @@ private fun Summary(plan: TripPlan, modifier: Modifier) {
 }
 
 @Composable
-private fun Fact(label: String, value: String) {
+private fun Fact(label: String, value: String, modifier: Modifier = Modifier) {
     val p = LocalOrsi.current
-    Column {
+    Column(modifier) {
         Text(label, color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
         Text(value, color = p.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
     }
