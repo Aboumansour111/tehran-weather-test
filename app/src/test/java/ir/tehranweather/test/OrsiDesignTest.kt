@@ -15,6 +15,7 @@ class OrsiDesignTest {
     @Test fun dayAndNightPalettesMatchMockup() {
         val d = Orsi.of(night = false)
         // 0.10.1 «اُرسی» identity: plaster day, walnut-ink night, amber / madder / cobalt / emerald glass.
+        val n = Orsi.of(night = true)
         assertEquals(Color(0xFFF5EFE4), d.bg)
         assertEquals(Color(0xFF2A1E17), d.ink)
         assertEquals(Color(0xFFFFFCF6), d.card)
