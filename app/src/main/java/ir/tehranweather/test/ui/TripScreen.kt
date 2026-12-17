@@ -1,5 +1,7 @@
 package ir.tehranweather.test.ui
 
+import ir.tehranweather.test.ads.AdPlacement
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -253,6 +255,8 @@ private fun StopList(plan: TripPlan, modifier: Modifier) {
         items(plan.stops, key = { it.station.id }) { s ->
             OrsiCard(Modifier.padding(horizontal = 12.dp), padding = 10) { StopBody(s, plan.departMillis) }
         }
+        // 0.11.0: banner at the end of the route list (list view only, never over the trip map).
+        if (plan.stops.isNotEmpty()) item(key = "ad") { AdSlot(AdPlacement.TRIP_LIST) }
         item { Spacer(Modifier.navigationBarsPadding().height(16.dp)) }
     }
 }

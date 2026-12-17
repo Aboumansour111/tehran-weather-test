@@ -31,6 +31,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.tehranweather.test.ads.AdsConfig
 import ir.tehranweather.test.data.ExtremeKind
+import ir.tehranweather.test.data.RainPeriod
+import ir.tehranweather.test.ui.RainScreen
+import ir.tehranweather.test.ui.RainRecordScreen
 import ir.tehranweather.test.ui.DetailsScreen
 import ir.tehranweather.test.ui.ExtremesScreen
 import ir.tehranweather.test.ui.MapScreen
@@ -146,6 +149,9 @@ class MainActivity : ComponentActivity() {
                                 onOpenDetails = vm::openDetails,
                                 onOpenMap = vm::openMap,
                                 onOpenTrip = vm::openTrip,
+                                onOpenRain6 = { vm.openRain(Screen.RAIN6) },
+                                onOpenRain24 = { vm.openRain(Screen.RAIN24) },
+                                onOpenRainRecord = { vm.openRain(Screen.RAIN_RECORD) },
                                 warningsOn = warnOn,
                                 onWarnings = setWarnings,
                             )
@@ -179,6 +185,19 @@ class MainActivity : ComponentActivity() {
                                 state = state,
                                 onBack = { vm.open(Screen.HOME) },
                                 onReload = { vm.loadExtremes(force = true) },
+                                onSelect = vm::selectStation,
+                            )
+                            Screen.RAIN6, Screen.RAIN24 -> RainScreen(
+                                period = if (screen == Screen.RAIN6) RainPeriod.H6 else RainPeriod.H24,
+                                state = state,
+                                onBack = { vm.open(Screen.HOME) },
+                                onReload = { vm.loadRain(force = true) },
+                                onSelect = vm::selectStation,
+                            )
+                            Screen.RAIN_RECORD -> RainRecordScreen(
+                                state = state,
+                                onBack = { vm.open(Screen.HOME) },
+                                onReload = { vm.loadRain(force = true) },
                                 onSelect = vm::selectStation,
                             )
                             Screen.DETAILS -> DetailsScreen(

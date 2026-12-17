@@ -5,9 +5,14 @@ import android.view.ViewGroup
 
 /**
  * Where an ad may appear. All placements use the single standard-banner zone [AdsConfig.BANNER_ZONE_ID].
- * Banners sit only at the end of scrolling content (never over the map, the drawer, About or privacy).
+ * Banners sit only inside scrolling lists, between sections or at the end (never over a map, in the drawer,
+ * in About/privacy, or inside a card). See docs/ADS.md for every position.
  */
-enum class AdPlacement { HOME_BOTTOM, STATION_LIST, DETAILS_BOTTOM, EXTREMES_BOTTOM }
+enum class AdPlacement {
+    HOME_BOTTOM, STATION_LIST, DETAILS_BOTTOM, EXTREMES_BOTTOM,
+    // 0.11.0
+    STATION_GROUPS, TRIP_LIST, RAIN6_LIST, RAIN24_LIST, RAIN_RECORD_BOTTOM,
+}
 
 /**
  * Ad network abstraction. [TapsellAdsManager] (Tapsell Plus) is used when [AdsConfig.ENABLED];

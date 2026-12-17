@@ -62,12 +62,27 @@ done
 adb shell am force-stop $PKG
 adb shell am start -n $ACT --ez orsi_skip_location true --es orsi_theme day
 sleep 15
-for pair in "coldest|سردترین ایستگاه کشور در حال حاضر" "warmest|گرم‌ترین ایستگاه کشور در حال حاضر" "details|جزئیات بیشتر" "map|نقشهٔ ابر، بارش و رعدوبرق" "trip|سفر جاده‌ای" "about|درباره"; do
+# 0.11.0: the open drawer (grouped), top and scrolled to its end.
+tap "منو" && sleep 2 && shot "day_drawer"
+adb shell input swipe 600 1900 600 600 400; sleep 2; shot "day_drawer_end"
+adb shell input keyevent KEYCODE_BACK; sleep 2
+for pair in "coldest|سردترین ایستگاه کشور در حال حاضر" "warmest|گرم‌ترین ایستگاه کشور در حال حاضر" "details|جزئیات بیشتر" "map|نقشهٔ ابر، بارش و رعدوبرق" "trip|سفر جاده‌ای" "rain6|بارش ۶ ساعته" "rain24|بارش ۲۴ ساعته" "rain_record|رکورد بارش امروز" "about|درباره"; do
   name=${pair%%|*}; item=${pair#*|}
   tap "منو" && sleep 1
-  if tap "$item"; then sleep 12; shot "day_$name"; else echo "drawer item not found: $name"; fi
+  # lower items may sit below the fold of the drawer: scroll the drawer once and retry
+  if tap "$item" || { adb shell input swipe 600 1900 600 600 400; sleep 1; tap "$item"; }; then sleep 12; shot "day_$name"; else echo "drawer item not found: $name"; fi
+  if [ "$name" = "rain6" ] || [ "$name" = "rain24" ]; then
+    adb shell input swipe 540 1700 540 900 400; sleep 2; shot "day_${name}_scrolled"
+  fi
   adb shell input keyevent KEYCODE_BACK; sleep 2
 done
+# night: the drawer and the record screen
+adb shell am force-stop $PKG
+adb shell am start -n $ACT --ez orsi_skip_location true --es orsi_theme night
+sleep 15
+tap "منو" && sleep 2 && shot "night_drawer"
+if tap "رکورد بارش امروز" || { adb shell input swipe 600 1900 600 600 400; sleep 1; tap "رکورد بارش امروز"; }; then sleep 12; shot "night_rain_record"; fi
+adb shell input keyevent KEYCODE_BACK; sleep 2
 
 # 0.10.0 trip mode with a planned route (debug builds only honour orsi_trip): Tehran Mehrabad -> Isfahan.
 # Map tiles come live from tile.openstreetmap.org; they may be missing if the runner cannot reach it.

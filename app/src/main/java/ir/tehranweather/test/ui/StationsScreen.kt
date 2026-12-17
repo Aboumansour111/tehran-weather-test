@@ -128,7 +128,7 @@ fun StationsScreen(
                 if (groups.isEmpty()) {
                     item { Text(UiText.NOT_FOUND, color = p.inkDim, modifier = Modifier.padding(24.dp)) }
                 }
-                groups.forEach { (province, list) ->
+                groups.forEachIndexed { gi, (province, list) ->
                     val open = collapse.isExpanded(province, query)
                     stickyHeader(key = "h_$province") {
                         ProvinceHeader(province + "  ·  " + Fmt.int(list.size), open, toggleable = query.isBlank()) {
@@ -142,6 +142,8 @@ fun StationsScreen(
                             }
                         }
                     }
+                    // 0.11.0: one banner between province groups (after the sixth), only in the unfiltered list.
+                    if (gi == 5 && query.isBlank() && groups.size > 6) item(key = "ad_groups") { AdSlot(AdPlacement.STATION_GROUPS) }
                 }
                 item { Spacer(Modifier.navigationBarsPadding().height(16.dp)) }
             }

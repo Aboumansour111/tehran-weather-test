@@ -37,7 +37,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** PICK = first-launch onboarding station picker (no saved station yet). */
-enum class Screen { HOME, STATIONS, ABOUT, PICK, COLDEST, WARMEST, DETAILS, MAP, TRIP }
+enum class Screen { HOME, STATIONS, ABOUT, PICK, COLDEST, WARMEST, DETAILS, MAP, TRIP, RAIN6, RAIN24, RAIN_RECORD }
 
 /** 0.11.0: shared state of the three observed-precipitation screens (one sweep serves all three). */
 data class RainUi(

@@ -33,6 +33,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -154,6 +160,9 @@ fun HomeScreen(
     onOpenDetails: () -> Unit = {},
     onOpenMap: () -> Unit = {},
     onOpenTrip: () -> Unit = {},
+    onOpenRain6: () -> Unit = {},
+    onOpenRain24: () -> Unit = {},
+    onOpenRainRecord: () -> Unit = {},
     warningsOn: Boolean = false,
     onWarnings: (Boolean) -> Unit = {},
 ) {
@@ -176,25 +185,47 @@ fun HomeScreen(
         gesturesEnabled = drawer.isOpen,
         drawerContent = {
             ModalDrawerSheet(drawerContainerColor = p.bg, drawerContentColor = p.ink) {
-                Column(Modifier.statusBarsPadding().padding(horizontal = 12.dp, vertical = 12.dp)) {
+                // 0.11.0: grouped drawer — titled groups, drawn glyphs in the orsi glass colours, lattice dividers.
+                Column(
+                    Modifier.statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
                     Text(
                         UiText.APP_NAME, color = p.ink, fontFamily = Display, style = MaterialTheme.typography.headlineMedium,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
-                    DrawerEntry(UiText.STATIONS, p.panes[2]) { closeThen(onOpenStations) }
-                    DrawerEntry(UiText.COLDEST_NOW, p.cool) { closeThen(onOpenColdest) }
-                    DrawerEntry(UiText.WARMEST_NOW, p.warm) { closeThen(onOpenWarmest) }
-                    DrawerEntry(UiText.DETAILS, p.panes[0]) { closeThen(onOpenDetails) }
-                    DrawerEntry(UiText.MAP, p.panes[1]) { closeThen(onOpenMap) }
-                    DrawerEntry(TripText.TRIP, p.warm) { closeThen(onOpenTrip) }
+                    LatticeRule(Modifier.padding(horizontal = 12.dp), accent = Pane.AMBER)
+                    val stationsC = if (p.night) Pane.EMERALD_LIGHT else Pane.EMERALD
+                    val mapC = if (p.night) Pane.COBALT_LIGHT else Pane.COBALT
+                    val recordsC = if (p.night) Pane.RED_LIGHT else Pane.RED
+                    val aboutC = if (p.night) Pane.AMBER_LIGHT else Pane.WOOD
+                    DrawerGroup(RainText.GROUP_STATIONS, first = true)
+                    DrawerEntry(RainText.HOME, DrawerGlyph.HOME, stationsC, selected = true) { closeThen {} }
+                    DrawerEntry(UiText.STATIONS, DrawerGlyph.STATIONS, stationsC) { closeThen(onOpenStations) }
+                    DrawerEntry(UiText.DETAILS, DrawerGlyph.DETAILS, stationsC) { closeThen(onOpenDetails) }
+                    DrawerGroup(RainText.GROUP_MAP_TRIP)
+                    DrawerEntry(UiText.MAP, DrawerGlyph.MAP, mapC) { closeThen(onOpenMap) }
+                    DrawerEntry(TripText.TRIP, DrawerGlyph.TRIP, mapC) { closeThen(onOpenTrip) }
+                    DrawerGroup(RainText.GROUP_RECORDS)
+                    DrawerEntry(UiText.COLDEST_NOW, DrawerGlyph.COLD, mapC) { closeThen(onOpenColdest) }
+                    DrawerEntry(UiText.WARMEST_NOW, DrawerGlyph.WARM, recordsC) { closeThen(onOpenWarmest) }
+                    DrawerEntry(RainText.RAIN_6H, DrawerGlyph.RAIN6, mapC) { closeThen(onOpenRain6) }
+                    DrawerEntry(RainText.RAIN_24H, DrawerGlyph.RAIN24, mapC) { closeThen(onOpenRain24) }
+                    DrawerEntry(RainText.RECORD, DrawerGlyph.RECORD, recordsC) { closeThen(onOpenRainRecord) }
+                    DrawerGroup(RainText.GROUP_SETTINGS)
                     Row(
-                        Modifier.fillMaxWidth().clickable { onWarnings(!warningsOn) }.padding(horizontal = 28.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                            .toggleable(value = warningsOn, role = Role.Switch, onValueChange = onWarnings)
+                            .padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(TripText.WARNINGS, color = p.ink, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                        androidx.compose.material3.Switch(checked = warningsOn, onCheckedChange = onWarnings)
+                        DrawerIcon(DrawerGlyph.BELL, aboutC)
+                        Spacer(Modifier.width(12.dp))
+                        Text(TripText.WARNINGS, color = p.ink, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        androidx.compose.material3.Switch(checked = warningsOn, onCheckedChange = null)
                     }
-                    DrawerEntry(UiText.ABOUT, p.panes[3]) { closeThen(onOpenAbout) }
+                    DrawerEntry(UiText.ABOUT, DrawerGlyph.ABOUT, aboutC) { closeThen(onOpenAbout) }
+                    Spacer(Modifier.height(8.dp))
                 }
             }
         },
@@ -203,16 +234,30 @@ fun HomeScreen(
     }
 }
 
+/** Group title of the drawer: a lattice rule above (except the first) and a heading for TalkBack. */
 @Composable
-private fun DrawerEntry(label: String, accent: Color, onClick: () -> Unit) {
+private fun DrawerGroup(title: String, first: Boolean = false) {
+    val p = LocalOrsi.current
+    if (!first) LatticeRule(Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+    Text(
+        title, color = p.inkDim, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 6.dp, bottom = 2.dp).semantics { heading() },
+    )
+}
+
+@Composable
+private fun DrawerEntry(label: String, glyph: DrawerGlyph, accent: Color, selected: Boolean = false, onClick: () -> Unit) {
     val p = LocalOrsi.current
     NavigationDrawerItem(
-        label = { Text(label, color = p.ink, style = MaterialTheme.typography.titleSmall) },
-        icon = { Box(Modifier.size(width = 4.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(accent)) },
-        selected = false,
+        label = { Text(label, color = p.ink, style = MaterialTheme.typography.titleSmall, fontWeight = if (selected) FontWeight.Bold else null, maxLines = 2) },
+        icon = { DrawerIcon(glyph, accent) },
+        selected = selected,
         onClick = onClick,
-        colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = Color.Transparent),
-        modifier = Modifier.padding(vertical = 2.dp),
+        colors = NavigationDrawerItemDefaults.colors(
+            unselectedContainerColor = Color.Transparent,
+            selectedContainerColor = accent.copy(alpha = if (p.night) 0.22f else 0.14f),
+        ),
+        modifier = Modifier.height(48.dp).semantics { if (selected) stateDescription = RainText.CURRENT },
     )
 }
 
