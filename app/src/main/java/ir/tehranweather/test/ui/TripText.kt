@@ -41,6 +41,10 @@ object TripText {
     const val NEED_LOCATION = "برای «موقعیت فعلی» اجازهٔ موقعیت لازم است."
     const val DEPART_NOW = "حرکت: اکنون"
     const val WARNINGS = "هشدارهای هواشناسی"
+    const val LEGEND_ROUTE = "مسیر"
+    const val LEGEND_HAZARD = "خطر هنگام رسیدن"
+    const val LEGEND_ESTIMATED = "مسیر تخمینی"
+    const val LEGEND_GROUP = "چند ایستگاه (بزنید تا باز شود)"
 
     /** Legally required tile attribution; shown on the map itself, never translated. */
     const val OSM_ATTRIBUTION = "© OpenStreetMap contributors"
@@ -68,5 +72,6 @@ object TripText {
         CURRENT_LOCATION, CHOOSE, SWAP, PLAN, PLANNING, SAME_PLACE, ESTIMATED, ESTIMATED_NOTE, DISTANCE, DURATION, WINDOW,
         STATIONS_ON_ROUTE, NO_STATIONS, NOW, AT_ARRIVAL, NO_FORECAST, HAZARDS, NO_HAZARDS, VIEW_MAP, VIEW_LIST,
         FROM_ORIGIN, OFF_ROUTE, OBSERVED, CLOSE, ERROR, PICK_HINT, NEED_LOCATION, DEPART_NOW, WARNINGS,
+        LEGEND_ROUTE, LEGEND_HAZARD, LEGEND_ESTIMATED, LEGEND_GROUP,
     )
 }

@@ -12,12 +12,16 @@ import android.graphics.drawable.BitmapDrawable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -94,48 +98,129 @@ private val NIGHT_TILES = ColorMatrixColorFilter(
 
 private fun dp(ctx: Context, v: Float) = v * ctx.resources.displayMetrics.density
 
-/** Round badge with the weather glyph at arrival and a temperature pill; red ring when there is a hazard. */
-private fun stopIcon(ctx: Context, stop: TripStop, p: Orsi): BitmapDrawable {
-    val w = dp(ctx, 54f).toInt()
-    val h = dp(ctx, 58f).toInt()
+/** Drawn (not emoji) weather glyph for map chips: line-art in [ink], sun in amber, bolt in amber. */
+internal fun drawGlyph(c: Canvas, code: Int?, cx: Float, cy: Float, size: Float, ink: Int) {
+    val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = size * 0.09f; strokeCap = Paint.Cap.ROUND; color = ink
+    }
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink }
+    val sun = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Pane.AMBER.toArgb() }
+    fun sunAt(x: Float, y: Float, r: Float) {
+        c.drawCircle(x, y, r, sun)
+        val rays = Paint(sun).apply { style = Paint.Style.STROKE; strokeWidth = size * 0.08f; strokeCap = Paint.Cap.ROUND }
+        for (k in 0 until 8) {
+            val a = Math.PI * k / 4
+            val cs = Math.cos(a).toFloat(); val sn = Math.sin(a).toFloat()
+            c.drawLine(x + cs * r * 1.45f, y + sn * r * 1.45f, x + cs * r * 1.9f, y + sn * r * 1.9f, rays)
+        }
+    }
+    fun cloud(x: Float, y: Float, w: Float) {
+        val path = android.graphics.Path().apply {
+            addCircle(x - w * 0.22f, y + w * 0.05f, w * 0.2f, android.graphics.Path.Direction.CW)
+            addCircle(x + w * 0.05f, y - w * 0.08f, w * 0.27f, android.graphics.Path.Direction.CW)
+            addCircle(x + w * 0.28f, y + w * 0.07f, w * 0.18f, android.graphics.Path.Direction.CW)
+            addRoundRect(RectF(x - w * 0.42f, y + w * 0.02f, x + w * 0.46f, y + w * 0.25f), w * 0.1f, w * 0.1f, android.graphics.Path.Direction.CW)
+        }
+        c.drawPath(path, fill)
+    }
+    val w = size
+    when (code) {
+        0, 1 -> sunAt(cx, cy, w * 0.22f)
+        2 -> { sunAt(cx - w * 0.14f, cy - w * 0.14f, w * 0.16f); cloud(cx + w * 0.05f, cy + w * 0.06f, w * 0.8f) }
+        45, 48 -> for (k in -1..1) c.drawLine(cx - w * 0.38f + (k + 1) * w * 0.04f, cy + k * w * 0.2f, cx + w * 0.38f - (1 - k) * w * 0.04f, cy + k * w * 0.2f, stroke)
+        in 71..77, 85, 86 -> {
+            cloud(cx, cy - w * 0.12f, w * 0.85f)
+            for (k in -1..1) c.drawCircle(cx + k * w * 0.24f, cy + w * 0.34f + (if (k == 0) w * 0.06f else 0f), w * 0.055f, fill)
+        }
+        in 51..69, in 80..82 -> {
+            cloud(cx, cy - w * 0.12f, w * 0.85f)
+            for (k in -1..1) c.drawLine(cx + k * w * 0.22f, cy + w * 0.22f, cx + k * w * 0.22f - w * 0.07f, cy + w * 0.42f, stroke)
+        }
+        in 95..99 -> {
+            cloud(cx, cy - w * 0.14f, w * 0.85f)
+            val bolt = android.graphics.Path().apply {
+                moveTo(cx + w * 0.05f, cy + w * 0.08f); lineTo(cx - w * 0.1f, cy + w * 0.3f); lineTo(cx + w * 0.02f, cy + w * 0.3f)
+                lineTo(cx - w * 0.06f, cy + w * 0.48f); lineTo(cx + w * 0.14f, cy + w * 0.24f); lineTo(cx + w * 0.02f, cy + w * 0.24f); close()
+            }
+            c.drawPath(bolt, sun)
+        }
+        null -> c.drawCircle(cx, cy, w * 0.08f, fill)
+        else -> cloud(cx, cy, w)
+    }
+}
+
+/**
+ * Station chip: rounded label with a drawn weather glyph and the temperature at arrival, a coloured ring
+ * (deep red = hazard at the ETA) and a small pointer to the station; groups carry a count badge.
+ */
+private fun chipIcon(ctx: Context, stop: TripStop, p: Orsi, count: Int): BitmapDrawable {
+    val hazard = stop.hazards.isNotEmpty()
+    val label = Fmt.temp(stop.etaTempC ?: stop.nowTempC)
+    val ink = p.ink.toArgb()
+    val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = dp(ctx, 13f); isFakeBoldText = true; color = ink
+        typeface = runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, ir.tehranweather.test.R.font.vazirmatn_bold) }.getOrNull()
+    }
+    val glyph = dp(ctx, 20f)
+    val padH = dp(ctx, 7f)
+    val chipH = dp(ctx, 30f)
+    val chipW = padH + glyph + dp(ctx, 4f) + tp.measureText(label) + padH
+    val badge = if (count > 1) dp(ctx, 18f) else 0f
+    val ptr = dp(ctx, 7f)
+    val w = (chipW + badge / 2 + dp(ctx, 4f)).toInt()
+    val h = (chipH + ptr + badge / 2 + dp(ctx, 4f)).toInt()
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
-    val r = dp(ctx, 17f)
-    val cx = w / 2f
-    val cy = r + dp(ctx, 2f)
-    val hazard = stop.hazards.isNotEmpty()
-    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.card.toArgb() }
-    val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = dp(ctx, 3f)
-        color = if (hazard) 0xFFE5484D.toInt() else p.cool.toArgb()
+    val left = dp(ctx, 2f)
+    val top = badge / 2 + dp(ctx, 2f)
+    val rect = RectF(left, top, left + chipW, top + chipH)
+    val ringColor = if (hazard) (if (p.night) Pane.RED_LIGHT else Pane.RED).toArgb() else (if (p.night) Pane.WOOD_NIGHT else Pane.WOOD).toArgb()
+    // soft shadow
+    c.drawRoundRect(RectF(rect.left, rect.top + dp(ctx, 1.5f), rect.right, rect.bottom + dp(ctx, 1.5f)), chipH / 2, chipH / 2,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 })
+    val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.card.toArgb() }
+    val pointer = android.graphics.Path().apply {
+        moveTo(rect.centerX() - ptr, rect.bottom - 1); lineTo(rect.centerX(), rect.bottom + ptr); lineTo(rect.centerX() + ptr, rect.bottom - 1); close()
     }
-    c.drawCircle(cx, cy, r, fill)
-    c.drawCircle(cx, cy, r, ring)
-    val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(ctx, 17f); textAlign = Paint.Align.CENTER }
-    c.drawText(weatherGlyph(stop.etaCode ?: stop.nowCode), cx, cy + dp(ctx, 6f), glyph)
-    val label = Fmt.temp(stop.etaTempC ?: stop.nowTempC)
-    val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = dp(ctx, 12f)
-        textAlign = Paint.Align.CENTER
-        isFakeBoldText = true
-        color = if (hazard) 0xFFFFFFFF.toInt() else p.ink.toArgb()
+    c.drawPath(pointer, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ringColor })
+    c.drawRoundRect(rect, chipH / 2, chipH / 2, bg)
+    c.drawRoundRect(rect, chipH / 2, chipH / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = dp(ctx, if (hazard) 2.5f else 1.5f); color = ringColor
+    })
+    // RTL reading order: glyph on the right, temperature on the left.
+    drawGlyph(c, stop.etaCode ?: stop.nowCode, rect.right - padH - glyph / 2, rect.centerY(), glyph, ink)
+    c.drawText(label, rect.left + padH, rect.centerY() + tp.textSize * 0.36f, tp)
+    if (count > 1) {
+        val bx = rect.left + dp(ctx, 4f)
+        val by = top
+        c.drawCircle(bx, by, badge / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Pane.COBALT.toArgb() })
+        val bp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(ctx, 10.5f); textAlign = Paint.Align.CENTER; color = 0xFFFFFFFF.toInt(); isFakeBoldText = true }
+        c.drawText(Fmt.int(count), bx, by + bp.textSize * 0.36f, bp)
     }
-    val tw = tp.measureText(label) + dp(ctx, 10f)
-    val top = cy + r + dp(ctx, 2f)
-    val pill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (hazard) 0xFFE5484D.toInt() else p.card.toArgb() }
-    c.drawRoundRect(RectF(cx - tw / 2, top, cx + tw / 2, top + dp(ctx, 17f)), dp(ctx, 8f), dp(ctx, 8f), pill)
-    c.drawText(label, cx, top + dp(ctx, 13f), tp)
     return BitmapDrawable(ctx.resources, bmp)
 }
 
-/** Origin / destination pin: a filled disc with a white core. */
-private fun endIcon(ctx: Context, color: Int): BitmapDrawable {
-    val s = dp(ctx, 26f).toInt()
-    val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+/** Origin: emerald disc with a white ring. Destination: deep-red teardrop pin. Different shapes, not only colours. */
+private fun endIcon(ctx: Context, destination: Boolean): BitmapDrawable {
+    if (!destination) {
+        val s = dp(ctx, 24f).toInt()
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawCircle(s / 2f, s / 2f, s / 2f - dp(ctx, 1f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+        c.drawCircle(s / 2f, s / 2f, s / 2f - dp(ctx, 4f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Pane.EMERALD.toArgb() })
+        return BitmapDrawable(ctx.resources, bmp)
+    }
+    val w = dp(ctx, 28f)
+    val h = dp(ctx, 38f)
+    val bmp = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
-    c.drawCircle(s / 2f, s / 2f, s / 2f - dp(ctx, 1f), Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
-    c.drawCircle(s / 2f, s / 2f, s / 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0xFFFFFFFF.toInt() })
+    val r = w / 2 - dp(ctx, 1f)
+    val pin = android.graphics.Path().apply {
+        addCircle(w / 2, r + dp(ctx, 1f), r, android.graphics.Path.Direction.CW)
+        moveTo(w / 2 - r * 0.62f, r * 1.6f); lineTo(w / 2, h - dp(ctx, 1f)); lineTo(w / 2 + r * 0.62f, r * 1.6f); close()
+    }
+    c.drawPath(pin, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Pane.RED.toArgb() })
+    c.drawCircle(w / 2, r + dp(ctx, 1f), r * 0.4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
     return BitmapDrawable(ctx.resources, bmp)
 }
 
@@ -181,63 +266,116 @@ fun TripMap(
             map.onDetach()
         }
     }
+    val stopLayer = remember { org.osmdroid.views.overlay.FolderOverlay() }
+    var zoomBucket by remember { mutableIntStateOf(-1) }
+    fun placeStops() {
+        stopLayer.items.toList().forEach { stopLayer.remove(it) }
+        val stops = plan?.stops ?: return
+        TripMapLogic.cluster(stops, map.zoomLevelDouble).forEach { g ->
+            val lead = TripMapLogic.lead(g)
+            val lat = lead.station.lat ?: return@forEach
+            val lon = lead.station.lon ?: return@forEach
+            stopLayer.add(
+                Marker(map).apply {
+                    position = GeoPoint(lat, lon)
+                    icon = chipIcon(ctx, lead, p, g.size)
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    title = lead.station.nameFa
+                    setOnMarkerClickListener { _, _ ->
+                        if (g.size == 1) {
+                            onStop(lead)
+                        } else {
+                            val box = BoundingBox.fromGeoPoints(g.mapNotNull { s -> s.station.lat?.let { la -> s.station.lon?.let { GeoPoint(la, it) } } })
+                            val target = (map.zoomLevelDouble + 2).coerceAtMost(map.maxZoomLevel)
+                            if (box.latitudeSpan < 1e-3 && box.longitudeSpan < 1e-3) onStop(lead)
+                            else runCatching { map.zoomToBoundingBox(box.increaseByScale(1.6f), true, dp(ctx, 64f).toInt(), target, 400L) }
+                        }
+                        true
+                    }
+                },
+            )
+        }
+        map.invalidate()
+    }
+    DisposableEffect(map) {
+        val l = object : org.osmdroid.events.MapListener {
+            override fun onScroll(event: org.osmdroid.events.ScrollEvent?) = false
+            override fun onZoom(event: org.osmdroid.events.ZoomEvent?): Boolean {
+                val b = (map.zoomLevelDouble * 2).toInt()
+                if (b != zoomBucket) { zoomBucket = b; placeStops() }
+                return false
+            }
+        }
+        map.addMapListener(l)
+        onDispose { map.removeMapListener(l) }
+    }
     LaunchedEffect(plan, origin, dest, p.night) {
         map.overlayManager.tilesOverlay.setColorFilter(if (p.night) NIGHT_TILES else null)
         map.overlays.clear()
         val pts = ArrayList<GeoPoint>()
         if (plan != null) {
-            val line = Polyline(map).apply {
-                setPoints(plan.route.points.map { it.geo() })
-                outlinePaint.color = p.warm.toArgb()
-                outlinePaint.strokeWidth = dp(ctx, 5f)
-                outlinePaint.strokeCap = Paint.Cap.ROUND
-                if (plan.route.estimated) outlinePaint.pathEffect = DashPathEffect(floatArrayOf(dp(ctx, 10f), dp(ctx, 8f)), 0f)
-            }
-            map.overlays.add(line)
-            pts += plan.route.points.map { it.geo() }
-            plan.stops.forEach { s ->
-                val lat = s.station.lat ?: return@forEach
-                val lon = s.station.lon ?: return@forEach
+            val geo = plan.route.points.map { it.geo() }
+            val dash = if (plan.route.estimated) DashPathEffect(floatArrayOf(dp(ctx, 9f), dp(ctx, 7f)), 0f) else null
+            // Casing: a darker, wider line under the route so it reads on any tile colour.
+            map.overlays.add(
+                Polyline(map).apply {
+                    setPoints(geo)
+                    outlinePaint.color = if (p.night) 0xCC0B1220.toInt() else 0xE6FFFFFF.toInt()
+                    outlinePaint.strokeWidth = dp(ctx, 9f)
+                    outlinePaint.strokeCap = Paint.Cap.ROUND
+                    outlinePaint.strokeJoin = Paint.Join.ROUND
+                    setOnClickListener { _, _, _ -> false }
+                },
+            )
+            val clear = (if (p.night) Pane.COBALT_LIGHT else Pane.COBALT).toArgb()
+            val danger = (if (p.night) Pane.RED_LIGHT else Pane.RED).toArgb()
+            TripMapLogic.hazardRuns(plan.route.points, plan.stops).forEach { run ->
                 map.overlays.add(
-                    Marker(map).apply {
-                        position = GeoPoint(lat, lon)
-                        icon = stopIcon(ctx, s, p)
-                        setAnchor(Marker.ANCHOR_CENTER, 0.3f)
-                        title = s.station.nameFa
-                        setOnMarkerClickListener { _, _ -> onStop(s); true }
+                    Polyline(map).apply {
+                        setPoints(geo.subList(run.from, run.to + 1))
+                        outlinePaint.color = if (run.hazard) danger else clear
+                        outlinePaint.strokeWidth = dp(ctx, 5f)
+                        outlinePaint.strokeCap = Paint.Cap.ROUND
+                        outlinePaint.strokeJoin = Paint.Join.ROUND
+                        if (dash != null) outlinePaint.pathEffect = dash
+                        setOnClickListener { _, _, _ -> false }
                     },
                 )
             }
+            pts += geo
         }
-        listOfNotNull(origin to 0xFF2E9E5B.toInt(), dest to 0xFFE5484D.toInt()).forEach { (ep, color) ->
+        map.overlays.add(stopLayer)
+        listOf(origin to false, dest to true).forEach { (ep, isDest) ->
             if (ep == null) return@forEach
             map.overlays.add(
                 Marker(map).apply {
                     position = ep.point.geo()
-                    icon = endIcon(ctx, color)
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                    icon = endIcon(ctx, isDest)
+                    setAnchor(Marker.ANCHOR_CENTER, if (isDest) Marker.ANCHOR_BOTTOM else Marker.ANCHOR_CENTER)
                     title = ep.name
                     setOnMarkerClickListener { _, _ -> true }
                 },
             )
             pts += ep.point.geo()
         }
-        map.invalidate()
         fun fit() {
             if (pts.size >= 2) {
                 val box = BoundingBox.fromGeoPoints(pts)
                 if (box.latitudeSpan > 1e-4 || box.longitudeSpan > 1e-4) {
-                    runCatching { map.zoomToBoundingBox(box.increaseByScale(1.15f), false, dp(ctx, 36f).toInt()) }
+                    runCatching { map.zoomToBoundingBox(box.increaseByScale(1.12f), false, dp(ctx, 52f).toInt()) }
                 }
             } else if (pts.size == 1) {
                 map.controller.setZoom(9.0)
                 map.controller.setCenter(pts[0])
             }
+            zoomBucket = (map.zoomLevelDouble * 2).toInt()
+            placeStops()
         }
         if (map.width > 0 && map.height > 0) fit() else map.addOnFirstLayoutListener { _, _, _, _, _ -> fit() }
     }
     Box(modifier) {
         AndroidView(factory = { map }, modifier = Modifier.matchParentSize())
+        if (plan != null) TripLegend(plan.route.estimated, plan.stops.size > 1, Modifier.align(Alignment.TopStart).padding(8.dp))
         // Required by the OpenStreetMap licence: always visible on the map.
         Text(
             TripText.OSM_ATTRIBUTION,
@@ -248,5 +386,43 @@ fun TripMap(
             modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).clip(RoundedCornerShape(6.dp))
                 .background(Color.White.copy(alpha = 0.85f)).padding(horizontal = 6.dp, vertical = 2.dp),
         )
+    }
+}
+
+/** Small legend card: route colour, hazard colour, dashed estimate and the group badge. */
+@Composable
+private fun TripLegend(estimated: Boolean, groups: Boolean, modifier: Modifier) {
+    val p = LocalOrsi.current
+    val route = if (p.night) Pane.COBALT_LIGHT else Pane.COBALT
+    val danger = if (p.night) Pane.RED_LIGHT else Pane.RED
+    androidx.compose.foundation.layout.Column(
+        modifier.clip(RoundedCornerShape(10.dp)).background(p.card.copy(alpha = 0.92f))
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(3.dp),
+    ) {
+        LegendLine(route, if (estimated) TripText.LEGEND_ESTIMATED else TripText.LEGEND_ROUTE, estimated)
+        LegendLine(danger, TripText.LEGEND_HAZARD, estimated)
+        if (groups) {
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.padding(horizontal = 4.dp).size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Pane.COBALT))
+                Text(TripText.LEGEND_GROUP, color = p.inkDim, fontSize = 10.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegendLine(color: Color, label: String, dashed: Boolean) {
+    val p = LocalOrsi.current
+    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.Canvas(Modifier.padding(end = 6.dp).size(18.dp)) {
+            val y = size.height / 2
+            drawLine(
+                color, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y),
+                strokeWidth = 4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                pathEffect = if (dashed) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())) else null,
+            )
+        }
+        Text(label, color = p.inkDim, fontSize = 10.sp)
     }
 }

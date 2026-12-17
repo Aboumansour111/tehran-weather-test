@@ -1,5 +1,9 @@
 package ir.tehranweather.test.ui
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.withPermit
+
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -206,11 +210,20 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
                 val margin = windowH - route.durationH
                 val observed = _state.value.publicReadings.ifEmpty { repo.publicReadings() }
                 _state.update { it.copy(trip = it.trip.copy(progressTotal = along.size)) }
-                val stops = along.mapIndexed { i, rs ->
-                    val eta = TripMath.etaMillis(depart, rs.alongKm, route.distanceKm, route.durationH)
-                    val steps = repo.modelSteps(rs.station.lat ?: 0.0, rs.station.lon ?: 0.0)
-                    _state.update { it.copy(trip = it.trip.copy(progressDone = i + 1)) }
-                    TripWeather.stop(rs, eta, depart, margin, steps, observed[rs.station.id]?.tempC)
+                // 0.10.1: stations are fetched in parallel, at most 4 requests at a time (was one by one, ~20 s);
+                // each still goes through the shared met.no cache (Expires / If-Modified-Since), order is kept.
+                val gate = kotlinx.coroutines.sync.Semaphore(TRIP_PARALLEL)
+                val done = java.util.concurrent.atomic.AtomicInteger()
+                val stops = kotlinx.coroutines.coroutineScope {
+                    along.map { rs ->
+                        async {
+                            val eta = TripMath.etaMillis(depart, rs.alongKm, route.distanceKm, route.durationH)
+                            val steps = gate.withPermit { repo.modelSteps(rs.station.lat ?: 0.0, rs.station.lon ?: 0.0) }
+                            val n = done.incrementAndGet()
+                            _state.update { it.copy(trip = it.trip.copy(progressDone = maxOf(it.trip.progressDone, n))) }
+                            TripWeather.stop(rs, eta, depart, margin, steps, observed[rs.station.id]?.tempC)
+                        }
+                    }.awaitAll()
                 }
                 val plan = TripPlan(o, d, route, depart, windowH, stops)
                 _state.update { it.copy(trip = it.trip.copy(loading = false, plan = plan)) }
@@ -376,3 +389,6 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 }
+
+/** Parallel model requests for a trip (bounded, polite to api.met.no). */
+private const val TRIP_PARALLEL = 4

@@ -151,7 +151,8 @@ fun TripScreen(
                             .navigationBarsPadding().padding(bottom = 8.dp).clip(RoundedCornerShape(18.dp)),
                     )
                     selected?.let { s ->
-                        Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 20.dp, vertical = 14.dp)) {
+                        // 0.10.1: the tapped station opens as a card docked at the bottom of the map (sheet-like), above the attribution.
+                        Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 34.dp)) {
                             OrsiCard(padding = 10) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.weight(1f)) { StopBody(s, trip.plan?.departMillis ?: 0L) }
