@@ -52,6 +52,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = p.ink) }
                 Text(UiText.ABOUT, color = p.ink, style = MaterialTheme.typography.headlineSmall)
             }
+            HeaderLattice()
             Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 WeatherGlyph(Sky.PARTLY, true, Modifier.size(96.dp), cloud = p.ink.copy(alpha = 0.55f), moonCutout = p.bg)
                 Text(UiText.APP_NAME, color = p.ink, style = MaterialTheme.typography.displaySmall)

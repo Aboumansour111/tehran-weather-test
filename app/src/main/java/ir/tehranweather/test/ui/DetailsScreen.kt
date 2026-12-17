@@ -30,7 +30,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -58,8 +57,12 @@ import kotlin.math.roundToInt
 fun layerColor(p: Orsi, layer: MapLayer, level: Int): Color {
     val scale = when (layer) {
         MapLayer.CLOUD -> listOf(p.ink.copy(alpha = 0.14f), p.ink.copy(alpha = 0.35f), p.ink.copy(alpha = 0.6f), p.ink.copy(alpha = 0.9f))
-        MapLayer.PRECIP -> listOf(p.ink.copy(alpha = 0.14f), Color(0xFF3FB4FF), Color(0xFF2BC24A), Color(0xFFE5393B))
-        MapLayer.THUNDER -> listOf(p.ink.copy(alpha = 0.14f), Color(0xFFF6E05B), Color(0xFFF39A3A), Color(0xFFB0306A))
+        // 0.10.1: orsi glass instead of radar primaries — light lapis, deep lapis, lacquer red (precipitation);
+        // light amber, amber, lacquer red (thunder). Night uses the brighter glass so it stays visible on dark.
+        MapLayer.PRECIP -> if (p.night) listOf(p.ink.copy(alpha = 0.14f), Color(0xFFB9D0F0), Pane.COBALT_LIGHT, Pane.RED_LIGHT)
+            else listOf(p.ink.copy(alpha = 0.14f), Pane.COBALT_LIGHT, Pane.COBALT, Pane.RED)
+        MapLayer.THUNDER -> if (p.night) listOf(p.ink.copy(alpha = 0.14f), Color(0xFFF7DCA4), Pane.AMBER_LIGHT, Pane.RED_LIGHT)
+            else listOf(p.ink.copy(alpha = 0.14f), Pane.AMBER_LIGHT, Pane.AMBER, Pane.RED)
     }
     return scale[level.coerceIn(0, 3)]
 }
@@ -96,6 +99,7 @@ fun DetailsScreen(state: WeatherUiState, onBack: () -> Unit, onReload: () -> Uni
                     Icon(Icons.Filled.Refresh, contentDescription = UiText.RELOAD, tint = if (ui.loading) p.inkFaint else p.ink)
                 }
             }
+            HeaderLattice()
             LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (st != null && (st.lat == null || st.lon == null)) {
                     item { Notice(UiText.NO_COORDS, null) }
@@ -104,7 +108,7 @@ fun DetailsScreen(state: WeatherUiState, onBack: () -> Unit, onReload: () -> Uni
                         OrsiCard(Modifier.padding(horizontal = 12.dp)) {
                             Text(UiText.DETAILS_LOADING, color = p.ink, style = MaterialTheme.typography.bodyMedium)
                             Spacer(Modifier.height(10.dp))
-                            LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = p.warm, trackColor = p.track)
+                            LatticeLoading(progress = null)
                         }
                     }
                     if (d == null) {
@@ -147,7 +151,8 @@ private fun Notice(text: String, onRetry: (() -> Unit)?) {
 private fun SectionTitle(text: String) {
     val p = LocalOrsi.current
     Text(text, color = p.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-    Spacer(Modifier.height(8.dp))
+    // 0.10.1: same lattice rule as the home cards.
+    LatticeRule(Modifier.padding(top = 2.dp, bottom = 8.dp))
 }
 
 /** Cloud layers + thunder risk now. */
@@ -309,7 +314,7 @@ private fun AirBody(a: ir.tehranweather.test.data.AirQuality, aqi: Int) {
 @Composable
 private fun DetailTiles(d: StationDetails) {
     val p = LocalOrsi.current
-    val accents = if (p.night) listOf(p.cool, Color(0xFFF6C65B), p.warm, Color(0xFF8DC07A)) else listOf(p.panes[2], p.panes[0], p.panes[3], p.panes[1])
+    val accents = if (p.night) listOf(p.cool, Pane.AMBER_LIGHT, p.warm, Pane.EMERALD_LIGHT) else listOf(p.panes[2], p.panes[0], p.panes[3], p.panes[1])
     val items = buildList {
         // A tile only for values the model actually gives. Gusts, visibility, freezing level, sunshine, evaporation
         // and soil are not in the current model; older caches may still carry them, so each stays conditional.

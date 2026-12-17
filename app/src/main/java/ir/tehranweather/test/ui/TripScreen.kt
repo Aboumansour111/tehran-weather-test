@@ -31,7 +31,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -100,6 +99,7 @@ fun TripScreen(
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = p.ink) }
                 Text(TripText.TRIP, color = p.ink, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             }
+            HeaderLattice()
             OrsiCard(Modifier.padding(horizontal = 12.dp), padding = 10) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -120,9 +120,9 @@ fun TripScreen(
                     Spacer(Modifier.height(8.dp))
                     Text(TripText.PLANNING, color = p.inkDim, style = MaterialTheme.typography.bodySmall)
                     if (trip.progressTotal > 0) {
-                        LinearProgressIndicator(
-                            progress = { trip.progressDone / trip.progressTotal.toFloat() },
-                            color = p.warm, trackColor = p.track, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        LatticeLoading(
+                            progress = (trip.progressDone / trip.progressTotal.toFloat()).coerceIn(0f, 1f),
+                            modifier = Modifier.padding(top = 4.dp),
                         )
                     }
                 }

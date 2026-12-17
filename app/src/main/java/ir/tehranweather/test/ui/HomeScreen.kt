@@ -277,7 +277,7 @@ private fun TopBar(state: WeatherUiState, onOpenMenu: () -> Unit, onOpenStations
             Text(Jalali.formatIsoDateWithYear(todayIsoTehran()), color = p.inkDim, style = MaterialTheme.typography.labelSmall)
         }
         IconButton(onClick = onToggleFavorite) {
-            Icon(Icons.Filled.Star, contentDescription = UiText.FAVORITES, tint = if (fav) p.panes[0].let { if (p.night) Color(0xFFF6C65B) else it } else p.ink.copy(alpha = 0.28f))
+            Icon(Icons.Filled.Star, contentDescription = UiText.FAVORITES, tint = if (fav) p.panes[0].let { if (p.night) Pane.AMBER_LIGHT else it } else p.ink.copy(alpha = 0.28f))
         }
         IconButton(onClick = onOpenAbout) { Icon(Icons.Filled.Info, contentDescription = UiText.ABOUT, tint = p.ink) }
     }
@@ -766,7 +766,7 @@ private fun RangeRow(lowT: Double?, highT: Double?, range: Pair<Double, Double>,
 @Composable
 private fun Tiles(s: WeatherSnapshot, modifier: Modifier) {
     val p = LocalOrsi.current
-    val accents = if (p.night) listOf(p.cool, Color(0xFFF6C65B), p.warm, Color(0xFF8DC07A)) else listOf(p.panes[2], p.panes[0], p.panes[3], p.panes[1])
+    val accents = if (p.night) listOf(p.cool, Pane.AMBER_LIGHT, p.warm, Pane.EMERALD_LIGHT) else listOf(p.panes[2], p.panes[0], p.panes[3], p.panes[1])
     val items = buildList {
         add(Triple(UiText.HUMIDITY, Fmt.percent(s.humidity), null))
         add(Triple(UiText.WIND, Fmt.windKmh(s.windKmh), Fmt.windDir(s.windDirDeg).ifEmpty { null }))

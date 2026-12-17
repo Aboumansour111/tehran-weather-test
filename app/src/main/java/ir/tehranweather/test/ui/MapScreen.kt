@@ -25,7 +25,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -89,6 +88,7 @@ fun MapScreen(
                     Icon(Icons.Filled.Refresh, contentDescription = UiText.RELOAD, tint = if (ex.loading) p.inkFaint else p.ink)
                 }
             }
+            HeaderLattice()
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 run {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -112,7 +112,7 @@ fun MapScreen(
                         Text(UiText.EXTREMES_LOADING, color = p.ink, style = MaterialTheme.typography.bodyMedium)
                         Spacer(Modifier.height(10.dp))
                         val frac = if (ex.progressTotal > 0) (ex.progressDone.toFloat() / ex.progressTotal).coerceIn(0f, 1f) else 0f
-                        LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = p.warm, trackColor = p.track)
+                        LatticeLoading(progress = frac)
                         Spacer(Modifier.height(6.dp))
                         Text(UiText.progress(ex.progressDone, ex.progressTotal), color = p.inkDim, style = MaterialTheme.typography.labelSmall)
                     }
@@ -185,8 +185,9 @@ fun fieldArgb(layer: MapLayer, v: Float, ink: Color): Int {
             val a = (((v - 0.45f) / 2.55f).coerceIn(0f, 1f) * 0.85f * 255).toInt().coerceAtLeast(40)
             (a shl 24) or (ink.toArgb() and 0xFFFFFF)
         }
-        MapLayer.PRECIP -> (0xD0 shl 24) or ramp(listOf(0.45f to 0x9BE7FFL, 1f to 0x3FB4FFL, 1.7f to 0x2BC24AL, 2.3f to 0xF2D43AL, 3f to 0xE5393BL))
-        MapLayer.THUNDER -> (0xD0 shl 24) or ramp(listOf(0.45f to 0xF6E05BL, 1.5f to 0xF39A3AL, 2.3f to 0xE5393BL, 3f to 0xB0306AL))
+        // 0.10.1: orsi glass ramps (lapis -> lacquer for precipitation, amber -> lacquer for thunder).
+        MapLayer.PRECIP -> (0xD0 shl 24) or ramp(listOf(0.45f to 0xB9D0F0L, 1f to 0x8DB4EAL, 1.7f to 0x24508FL, 2.3f to 0xD9962BL, 3f to 0xA8323AL))
+        MapLayer.THUNDER -> (0xD0 shl 24) or ramp(listOf(0.45f to 0xF2C46BL, 1.5f to 0xD9962BL, 2.3f to 0xA8323AL, 3f to 0x6E1F2AL))
     }
 }
 

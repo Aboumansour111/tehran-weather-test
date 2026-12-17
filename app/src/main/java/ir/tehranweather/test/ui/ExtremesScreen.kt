@@ -24,7 +24,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -90,6 +89,7 @@ fun ExtremesScreen(
                     Icon(Icons.Filled.Refresh, contentDescription = UiText.RELOAD, tint = if (ex.loading) p.inkFaint else p.ink)
                 }
             }
+            HeaderLattice()
             LazyColumn(
                 Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -129,12 +129,7 @@ private fun Progress(done: Int, total: Int) {
         Text(UiText.EXTREMES_LOADING, color = p.ink, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(10.dp))
         val frac = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
-        LinearProgressIndicator(
-            progress = { frac },
-            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-            color = p.warm,
-            trackColor = p.track,
-        )
+        LatticeLoading(progress = frac)
         Spacer(Modifier.height(6.dp))
         Text(UiText.progress(done, total), color = p.inkDim, style = MaterialTheme.typography.labelSmall)
     }

@@ -94,6 +94,7 @@ fun StationsScreen(
                     }
                 }
             }
+            HeaderLattice()
             val note = if (state.locate.busy) TripText.LOCATING else state.locate.message
             if (onLocate != null && note != null) {
                 Text(note, color = p.inkDim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp))
@@ -206,7 +207,7 @@ private fun StationRow(st: Station, state: WeatherUiState, fav: Boolean, onSelec
             Icon(
                 Icons.Filled.Star,
                 contentDescription = UiText.FAVORITES,
-                tint = if (fav) Color(0xFFF6C65B) else p.ink.copy(alpha = 0.25f),
+                tint = if (fav) (if (p.night) Pane.AMBER_LIGHT else Pane.AMBER) else p.ink.copy(alpha = 0.25f),
             )
         }
     }
