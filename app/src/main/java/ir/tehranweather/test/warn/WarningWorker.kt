@@ -110,7 +110,7 @@ class WarningWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
         val last = { k: WarnKind -> prefs.lastWarnEnd(id, k) }
         val fresh = WarningRules.toNotify(windows, last)
         if (fresh.isNotEmpty()) {
-            Warnings.notify(ctx, st.id, st.displayName, fresh.joinToString("\n") { Warnings.describe(it.kind, it.startMillis, it.endMillis) })
+            Warnings.notify(ctx, st.id, st.nameFa, fresh.joinToString("\n") { Warnings.describe(it.kind, it.startMillis, it.endMillis) })
         }
         WarningRules.remember(windows, last).forEach { (k, end) -> prefs.setLastWarnEnd(id, k, end) }
         return Result.success()

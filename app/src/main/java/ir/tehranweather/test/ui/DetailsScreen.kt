@@ -93,7 +93,7 @@ fun DetailsScreen(state: WeatherUiState, onBack: () -> Unit, onReload: () -> Uni
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = p.ink) }
                 Column(Modifier.weight(1f)) {
                     Text(UiText.DETAILS, color = p.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    if (st != null) Text(st.displayName + " · " + st.province, color = p.inkDim, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    if (st != null) Text(st.nameFa + " · " + st.province, color = p.inkDim, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                 }
                 IconButton(onClick = onReload, enabled = !ui.loading) {
                     Icon(Icons.Filled.Refresh, contentDescription = UiText.RELOAD, tint = if (ui.loading) p.inkFaint else p.ink)

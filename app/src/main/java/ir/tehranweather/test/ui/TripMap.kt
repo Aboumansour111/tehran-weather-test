@@ -284,7 +284,7 @@ fun TripMap(
                     position = GeoPoint(lat, lon)
                     icon = chipIcon(ctx, lead, p, g.size)
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                    title = lead.station.displayName
+                    title = lead.station.nameFa
                     setOnMarkerClickListener { _, _ ->
                         if (g.size == 1) {
                             onStop(lead)
