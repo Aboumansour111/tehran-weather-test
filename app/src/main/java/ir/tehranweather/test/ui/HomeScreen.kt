@@ -180,6 +180,10 @@ fun HomeScreen(
     val openDrawer: () -> Unit = {
         scope.launch { if (reduceMotion) drawer.snapTo(DrawerValue.Open) else drawer.open() }
     }
+    // 0.11.0: system back closes an open drawer instead of leaving the app.
+    androidx.activity.compose.BackHandler(enabled = drawer.isOpen) {
+        scope.launch { if (reduceMotion) drawer.snapTo(DrawerValue.Closed) else drawer.close() }
+    }
     ModalNavigationDrawer(
         drawerState = drawer,
         gesturesEnabled = drawer.isOpen,
