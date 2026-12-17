@@ -66,7 +66,7 @@ sleep 15
 tap "منو" && sleep 2 && shot "day_drawer"
 adb shell input swipe 600 1900 600 600 400; sleep 2; shot "day_drawer_end"
 adb shell input keyevent KEYCODE_BACK; sleep 2
-for pair in "coldest|سردترین ایستگاه کشور در حال حاضر" "warmest|گرم‌ترین ایستگاه کشور در حال حاضر" "details|جزئیات بیشتر" "map|نقشهٔ ابر، بارش و رعدوبرق" "trip|سفر جاده‌ای" "rain6|بارش ۶ ساعته" "rain24|بارش ۲۴ ساعته" "rain_record|رکورد بارش امروز" "about|درباره"; do
+for pair in "coldest|سردترین ایستگاه کشور در حال حاضر" "warmest|گرم‌ترین ایستگاه کشور در حال حاضر" "details|جزئیات بیشتر" "map|نقشهٔ ابر، بارش و رعدوبرق" "trip|سفر جاده‌ای" "rain6|بارش ۶ ساعته" "rain24|بارش ۲۴ ساعته" "rain_record|رکورد بارش امروز" "phenomena|پدیده‌های جوی" "province_temps|دمای استان‌ها" "city_rain|بارش لحظه‌ای شهرها" "about|درباره"; do
   name=${pair%%|*}; item=${pair#*|}
   tap "منو" && sleep 1
   # lower items may sit below the fold of the drawer: scroll the drawer once and retry

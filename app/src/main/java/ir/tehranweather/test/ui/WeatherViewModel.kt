@@ -1,5 +1,7 @@
 package ir.tehranweather.test.ui
 
+import ir.tehranweather.test.data.IrimoBoard
+
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.sync.withPermit
@@ -37,7 +39,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** PICK = first-launch onboarding station picker (no saved station yet). */
-enum class Screen { HOME, STATIONS, ABOUT, PICK, COLDEST, WARMEST, DETAILS, MAP, TRIP, RAIN6, RAIN24, RAIN_RECORD }
+enum class Screen { HOME, STATIONS, ABOUT, PICK, COLDEST, WARMEST, DETAILS, MAP, TRIP, RAIN6, RAIN24, RAIN_RECORD, PHENOMENA, PROVINCE_TEMPS, CITY_RAIN }
+
+/** 0.12.0: the organisation's boards (phenomena, province temperatures, city rain). */
+data class BoardUi(
+    val board: IrimoBoard.Board? = null,
+    val fetchedAtMillis: Long = 0L,
+    val cityRain: List<IrimoBoard.CityRain>? = null,
+    val cityFetchedAtMillis: Long = 0L,
+    val loading: Boolean = false,
+    val error: Boolean = false,
+)
 
 /** 0.11.0: shared state of the three observed-precipitation screens (one sweep serves all three). */
 data class RainUi(
@@ -101,6 +113,7 @@ data class WeatherUiState(
     val locate: LocateUi = LocateUi(),
     val trip: TripUi = TripUi(),
     val rain: RainUi = RainUi(),
+    val boardUi: BoardUi = BoardUi(),
 )
 
 /** Pure state reduction after a refresh; unit-tested. A refresh for another station is ignored. */
@@ -127,6 +140,7 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
     private var locateJob: Job? = null
     private var tripJob: Job? = null
     private var rainJob: Job? = null
+    private var boardJob: kotlinx.coroutines.Job? = null
 
     /** First launch with no saved station: ask for location once (the picker stays as the fallback). */
     val shouldAutoAskLocation: Boolean get() = startScreen == Screen.PICK && !prefs.locationAsked
@@ -420,6 +434,39 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Opens one of the precipitation screens (6 h, 24 h, record); all three share one sweep and its cache. */
+    fun openBoard(screen: Screen) {
+        open(screen)
+        loadBoard(force = false)
+    }
+
+    /** Fresh for 30 minutes, like the shared public.json answer; city rain is fetched only on its own screen. */
+    fun loadBoard(force: Boolean) {
+        if (boardJob?.isActive == true) return
+        boardJob = viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val ui = _state.value.boardUi
+            val wantCity = _state.value.screen == Screen.CITY_RAIN
+            val boardFresh = ui.board != null && now - ui.fetchedAtMillis in 0 until BOARD_FRESH_MS
+            val cityFresh = ui.cityRain != null && now - ui.cityFetchedAtMillis in 0 until BOARD_FRESH_MS
+            if (!force && (if (wantCity) cityFresh else boardFresh)) return@launch
+            _state.update { it.copy(boardUi = it.boardUi.copy(loading = true, error = false)) }
+            if (wantCity) {
+                val r = repo.fetchCityRain()
+                _state.update { s ->
+                    if (r != null) s.copy(boardUi = s.boardUi.copy(cityRain = r, cityFetchedAtMillis = System.currentTimeMillis(), loading = false))
+                    else s.copy(boardUi = s.boardUi.copy(loading = false, error = true))
+                }
+            } else {
+                val stations = _state.value.stations.ifEmpty { repo.stations() }
+                val b = repo.fetchBoard(stations)
+                _state.update { s ->
+                    if (b != null) s.copy(boardUi = s.boardUi.copy(board = b, fetchedAtMillis = System.currentTimeMillis(), loading = false))
+                    else s.copy(boardUi = s.boardUi.copy(loading = false, error = true))
+                }
+            }
+        }
+    }
+
     fun openRain(screen: Screen) {
         open(screen)
         loadRain(force = false)
@@ -451,6 +498,8 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch {
                 val r = repo.publicReadings()
                 if (r.isEmpty()) publicLoadedAt = 0L else _state.update { it.copy(publicReadings = r) }
+                // 0.12.0: the home alert card reads the same cached answer (no extra request).
+                if (r.isNotEmpty() && _state.value.boardUi.board == null) loadBoard(force = false)
             }
         }
     }
@@ -458,3 +507,6 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
 
 /** Parallel model requests for a trip (bounded, polite to api.met.no). */
 private const val TRIP_PARALLEL = 4
+
+/** 0.12.0: same 30 minutes as the shared public.json answer. */
+private const val BOARD_FRESH_MS = 30L * 60 * 1000

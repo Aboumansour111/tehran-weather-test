@@ -62,7 +62,7 @@ import ir.tehranweather.test.data.Station
 private const val AD_AFTER_PROVINCES = 3
 
 @Composable
-private fun RainHeader(title: String, loading: Boolean, onBack: () -> Unit, onReload: () -> Unit) {
+internal fun RainHeader(title: String, loading: Boolean, onBack: () -> Unit, onReload: () -> Unit) {
     val p = LocalOrsi.current
     Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = p.ink) }
@@ -85,7 +85,7 @@ private fun RainLoading() {
 }
 
 @Composable
-private fun RainNotice(message: String, onRetry: (() -> Unit)?) {
+internal fun RainNotice(message: String, onRetry: (() -> Unit)?) {
     val p = LocalOrsi.current
     OrsiCard(Modifier.padding(horizontal = 12.dp)) {
         Text(message, color = p.ink, style = MaterialTheme.typography.bodyMedium)
@@ -97,7 +97,7 @@ private fun RainNotice(message: String, onRetry: (() -> Unit)?) {
 }
 
 @Composable
-private fun RainFoot(fetchedAt: Long, reportAt: Long?, offline: Boolean, note: String) {
+internal fun RainFoot(fetchedAt: Long, reportAt: Long?, offline: Boolean, note: String) {
     val p = LocalOrsi.current
     val now = System.currentTimeMillis()
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {

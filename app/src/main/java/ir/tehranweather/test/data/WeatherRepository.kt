@@ -30,7 +30,8 @@ class WeatherRepository(private val context: Context) {
         const val ACCEPT_LANGUAGE = "fa-IR,fa;q=0.9,en;q=0.8"
         const val DOE_TAG = "OrsiDoe"
         const val STATIONS_MAX_AGE_MS = 7L * 24 * 3600 * 1000
-        const val PUBLIC_REUSE_MS = 10L * 60 * 1000
+        /** 0.12.0: one public.json answer is shared by every screen for 30 minutes (was 10). */
+        const val PUBLIC_REUSE_MS = 30L * 60 * 1000
         val json = Json { ignoreUnknownKeys = true }
     }
 
@@ -223,6 +224,17 @@ class WeatherRepository(private val context: Context) {
         val r = runCatching { ObservedRain.parse(body, stations, System.currentTimeMillis()) }.getOrNull()
         if (r != null) writeAtomic(rainFile, ObservedRain.encode(r))
         r
+    }
+
+    /** 0.12.0: phenomena and province temperatures, from the same shared public.json body (no new request). */
+    suspend fun fetchBoard(stations: List<Station>): IrimoBoard.Board? = withContext(Dispatchers.IO) {
+        val body = publicBody() ?: return@withContext null
+        runCatching { IrimoBoard.parse(body, stations, System.currentTimeMillis()) }.getOrNull()
+    }
+
+    /** 0.12.0: city rain list (pwrain.php, the organisation's own answer; nothing about the user is sent). */
+    suspend fun fetchCityRain(): List<IrimoBoard.CityRain>? = withContext(Dispatchers.IO) {
+        get(IrimoBoard.PWRAIN_URL, irimo = true)?.let { IrimoBoard.parsePwRain(it) }
     }
 
     suspend fun loadRainCache(): RainResult? = withContext(Dispatchers.IO) {

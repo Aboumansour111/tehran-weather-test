@@ -26,7 +26,8 @@ class AdsConfigTest {
         val used = ui.listFiles()!!.filter { it.readText().contains("AdSlot(AdPlacement.") }.map { it.name }.toSet()
         // 0.11.0: also the trip route list (never the trip map) and the three precipitation screens.
         assertEquals(
-            setOf("HomeScreen.kt", "StationsScreen.kt", "DetailsScreen.kt", "ExtremesScreen.kt", "TripScreen.kt", "RainScreens.kt"),
+            // 0.12.0: the lists of the organisation's boards (phenomena list, province temperatures, city rain).
+            setOf("HomeScreen.kt", "StationsScreen.kt", "DetailsScreen.kt", "ExtremesScreen.kt", "TripScreen.kt", "RainScreens.kt", "BoardScreens.kt"),
             used,
         )
         // never on a map, in the drawer content, About or privacy

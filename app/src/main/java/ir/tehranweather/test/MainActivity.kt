@@ -34,6 +34,9 @@ import ir.tehranweather.test.data.ExtremeKind
 import ir.tehranweather.test.data.RainPeriod
 import ir.tehranweather.test.ui.RainScreen
 import ir.tehranweather.test.ui.RainRecordScreen
+import ir.tehranweather.test.ui.PhenomenaScreen
+import ir.tehranweather.test.ui.ProvinceTempsScreen
+import ir.tehranweather.test.ui.CityRainScreen
 import ir.tehranweather.test.ui.DetailsScreen
 import ir.tehranweather.test.ui.ExtremesScreen
 import ir.tehranweather.test.ui.MapScreen
@@ -152,6 +155,7 @@ class MainActivity : ComponentActivity() {
                                 onOpenRain6 = { vm.openRain(Screen.RAIN6) },
                                 onOpenRain24 = { vm.openRain(Screen.RAIN24) },
                                 onOpenRainRecord = { vm.openRain(Screen.RAIN_RECORD) },
+                                onOpenBoard = vm::openBoard,
                                 warningsOn = warnOn,
                                 onWarnings = setWarnings,
                             )
@@ -194,6 +198,9 @@ class MainActivity : ComponentActivity() {
                                 onReload = { vm.loadRain(force = true) },
                                 onSelect = vm::selectStation,
                             )
+                            Screen.PHENOMENA -> PhenomenaScreen(state, onBack = { vm.open(Screen.HOME) }, onReload = { vm.loadBoard(force = true) }, onSelect = vm::selectStation)
+                            Screen.PROVINCE_TEMPS -> ProvinceTempsScreen(state, onBack = { vm.open(Screen.HOME) }, onReload = { vm.loadBoard(force = true) }, onSelect = vm::selectStation)
+                            Screen.CITY_RAIN -> CityRainScreen(state, onBack = { vm.open(Screen.HOME) }, onReload = { vm.loadBoard(force = true) })
                             Screen.RAIN_RECORD -> RainRecordScreen(
                                 state = state,
                                 onBack = { vm.open(Screen.HOME) },

@@ -1,5 +1,8 @@
 package ir.tehranweather.test.ui
 
+import ir.tehranweather.test.data.IrimoBoard
+import androidx.compose.runtime.remember
+
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -163,6 +166,7 @@ fun HomeScreen(
     onOpenRain6: () -> Unit = {},
     onOpenRain24: () -> Unit = {},
     onOpenRainRecord: () -> Unit = {},
+    onOpenBoard: (Screen) -> Unit = {},
     warningsOn: Boolean = false,
     onWarnings: (Boolean) -> Unit = {},
 ) {
@@ -210,12 +214,15 @@ fun HomeScreen(
                     DrawerGroup(RainText.GROUP_MAP_TRIP)
                     DrawerEntry(UiText.MAP, DrawerGlyph.MAP, mapC) { closeThen(onOpenMap) }
                     DrawerEntry(TripText.TRIP, DrawerGlyph.TRIP, mapC) { closeThen(onOpenTrip) }
+                    DrawerEntry(BoardText.PHENOMENA, DrawerGlyph.BOLT, mapC) { closeThen { onOpenBoard(Screen.PHENOMENA) } }
                     DrawerGroup(RainText.GROUP_RECORDS)
                     DrawerEntry(UiText.COLDEST_NOW, DrawerGlyph.COLD, mapC) { closeThen(onOpenColdest) }
                     DrawerEntry(UiText.WARMEST_NOW, DrawerGlyph.WARM, recordsC) { closeThen(onOpenWarmest) }
+                    DrawerEntry(BoardText.PROVINCE_TEMPS, DrawerGlyph.PROVINCE, recordsC) { closeThen { onOpenBoard(Screen.PROVINCE_TEMPS) } }
                     DrawerEntry(RainText.RAIN_6H, DrawerGlyph.RAIN6, mapC) { closeThen(onOpenRain6) }
                     DrawerEntry(RainText.RAIN_24H, DrawerGlyph.RAIN24, mapC) { closeThen(onOpenRain24) }
                     DrawerEntry(RainText.RECORD, DrawerGlyph.RECORD, recordsC) { closeThen(onOpenRainRecord) }
+                    DrawerEntry(BoardText.CITY_RAIN, DrawerGlyph.CITY_RAIN, mapC) { closeThen { onOpenBoard(Screen.CITY_RAIN) } }
                     DrawerGroup(RainText.GROUP_SETTINGS)
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
@@ -234,7 +241,7 @@ fun HomeScreen(
             }
         },
     ) {
-        HomeBody(state, snap, sky, day, onRefresh, openDrawer, onOpenStations, onOpenAbout, onToggleFavorite, onSource)
+        HomeBody(state, snap, sky, day, onRefresh, openDrawer, onOpenStations, onOpenAbout, onToggleFavorite, onSource, onOpenPhenomena = { onOpenBoard(Screen.PHENOMENA) })
     }
 }
 
@@ -278,8 +285,15 @@ private fun HomeBody(
     onOpenAbout: () -> Unit,
     onToggleFavorite: () -> Unit,
     onSource: (ForecastSource?) -> Unit,
+    onOpenPhenomena: () -> Unit = {},
 ) {
     val p = LocalOrsi.current
+    // 0.12.0: at most one small card, only when dust, a blizzard or hail was reported in this station's province.
+    val alert = remember(state.boardUi.board, state.station) {
+        val b = state.boardUi.board
+        val st = state.station
+        if (b == null || st == null || b.stale) null else IrimoBoard.alertFor(IrimoBoard.phenomena(b), st.province)
+    }
     Box(Modifier.fillMaxSize().background(p.bg)) {
         PullToRefreshBox(isRefreshing = state.loading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
             LazyColumn(
@@ -289,6 +303,18 @@ private fun HomeBody(
             ) {
                 item { TopBar(state, onOpenMenu, onOpenStations, onOpenAbout, onToggleFavorite) }
                 item { Hero(state, sky, day) }
+                alert?.let { a ->
+                    item(key = "phenomenon_alert") {
+                        OrsiCard(Modifier.padding(horizontal = 12.dp).clickable(onClick = onOpenPhenomena), padding = 10) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(10.dp).clip(CircleShape).background(familyColor(a.kind.family)))
+                                Spacer(Modifier.width(10.dp))
+                                Text(BoardText.alert(a.kind.label, a.obs.station.nameFa), color = p.ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                Text(BoardText.ALERT_MORE, color = p.inkDim, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
                 if (snap == null) {
                     item {
                         OrsiCard(Modifier.padding(horizontal = 12.dp)) {

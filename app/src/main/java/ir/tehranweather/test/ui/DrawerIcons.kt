@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
 /** 0.11.0 drawer glyphs: thin hand-drawn line icons in one stroke weight, coloured by the orsi glass of their group. */
-enum class DrawerGlyph { HOME, STATIONS, DETAILS, MAP, TRIP, COLD, WARM, RAIN6, RAIN24, RECORD, BELL, ABOUT }
+enum class DrawerGlyph { HOME, STATIONS, DETAILS, MAP, TRIP, COLD, WARM, RAIN6, RAIN24, RECORD, BELL, ABOUT, BOLT, PROVINCE, CITY_RAIN }
 
 @Composable
 fun DrawerIcon(glyph: DrawerGlyph, color: Color, modifier: Modifier = Modifier) {
@@ -41,6 +41,10 @@ private fun DrawScope.drawGlyph(g: DrawerGlyph, c: Color) {
     val st = Stroke(width = 1.7f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
     fun line(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(c, Offset(x1 * u, y1 * u), Offset(x2 * u, y2 * u), st.width, StrokeCap.Round)
     when (g) {
+        // 0.12.0: a bolt (phenomena), a province outline with a thermometer mark, a roof with a drop (city rain).
+        DrawerGlyph.BOLT -> { line(14f, 3f, 7f, 13f); line(7f, 13f, 12f, 13f); line(12f, 13f, 10f, 21f); line(10f, 21f, 17f, 10f); line(17f, 10f, 12f, 10f); line(12f, 10f, 14f, 3f) }
+        DrawerGlyph.PROVINCE -> { line(4f, 8f, 9f, 4f); line(9f, 4f, 16f, 6f); line(16f, 6f, 20f, 12f); line(20f, 12f, 15f, 20f); line(15f, 20f, 7f, 18f); line(7f, 18f, 4f, 8f); line(12f, 9f, 12f, 15f) }
+        DrawerGlyph.CITY_RAIN -> { line(4f, 11f, 10f, 6f); line(10f, 6f, 16f, 11f); line(5f, 11f, 5f, 20f); line(5f, 20f, 15f, 20f); line(15f, 20f, 15f, 11f); drop(19.5f * u, 8f * u, 8f * u, c, st) }
         DrawerGlyph.HOME -> {
             // An orsi arch with a lattice cross: the window of the app.
             val p = Path().apply {

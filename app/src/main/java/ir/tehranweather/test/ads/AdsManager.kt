@@ -12,6 +12,8 @@ enum class AdPlacement {
     HOME_BOTTOM, STATION_LIST, DETAILS_BOTTOM, EXTREMES_BOTTOM,
     // 0.11.0
     STATION_GROUPS, TRIP_LIST, RAIN6_LIST, RAIN24_LIST, RAIN_RECORD_BOTTOM,
+    // 0.12.0: lists of the organisation's boards (never on the phenomena map)
+    PHENOMENA_LIST, PROVINCE_TEMPS_LIST, CITY_RAIN_LIST,
 }
 
 /**

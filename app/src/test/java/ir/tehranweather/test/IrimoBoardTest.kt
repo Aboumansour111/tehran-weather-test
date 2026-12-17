@@ -57,6 +57,11 @@ class IrimoBoardTest {
         assertEquals(3.8, arak.tMax!!, 1e-9)
     }
 
+    @Test fun boardStringsFollowTheUiWordingRules() {
+        val banned = listOf("open-meteo", "http", "api", "json", "php", "irimo", "منبع:", "ww", "synop", "metar")
+        ir.tehranweather.test.ui.BoardText.all.forEach { s -> banned.forEach { b -> assertFalse("$b in $s", s.lowercase().contains(b)) } }
+    }
+
     @Test fun cityRainAndIntensityWords() {
         val r = IrimoBoard.parsePwRain(res("pwrain_sample.json"))!!
         assertEquals(6, r.size)
