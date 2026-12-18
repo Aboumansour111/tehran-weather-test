@@ -88,4 +88,13 @@ class IrimoBoardTest {
         assertFalse(IrimoBoard.staleAt(board, newest + 60 * 60_000L))
         assertTrue(IrimoBoard.staleAt(board, newest + 9 * 3_600_000L))
     }
+
+    @Test fun cityRainEntryHiddenWhileTheListIsStale() {
+        val city = IrimoBoard.parsePwRain(res("pwrain_sample.json"))!!
+        val newestCity = city.mapNotNull { it.stampMillis }.max()
+        assertTrue(IrimoBoard.cityRainShown(null, newestCity))
+        assertTrue(IrimoBoard.cityRainShown(emptyList(), newestCity))
+        assertTrue(IrimoBoard.cityRainShown(city, newestCity + 47 * 3_600_000L))
+        assertFalse(IrimoBoard.cityRainShown(city, newestCity + 49 * 3_600_000L))
+    }
 }

@@ -223,6 +223,15 @@ object IrimoBoard {
 
     // ---- city rain (pwrain.php) -----------------------------------------------------------------
 
+    /** 0.13.1: the city rain entry is hidden while the newest entry of the list is older than this. */
+    const val CITY_HIDE_MS = 48L * 60 * 60 * 1000
+
+    /** Whether the menu shows «بارش لحظه‌ای شهرها»: unknown or empty lists show it; a list older than [CITY_HIDE_MS] hides it. */
+    fun cityRainShown(list: List<CityRain>?, nowMillis: Long): Boolean {
+        val newest = list?.mapNotNull { it.stampMillis }?.maxOrNull() ?: return true
+        return nowMillis - newest <= CITY_HIDE_MS
+    }
+
     @Serializable
     data class CityRain(val city: String, val province: String, val mm: Double, val stampMillis: Long?)
 

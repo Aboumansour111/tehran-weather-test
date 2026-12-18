@@ -515,6 +515,19 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** 0.13.1: city rain for the menu decision only; no loading or error state on screen. */
+    private fun refreshCityRainQuietly() {
+        viewModelScope.launch {
+            if (_state.value.boardUi.cityRain == null) repo.loadCityRainCache()?.let { c ->
+                _state.update { if (it.boardUi.cityRain != null) it else it.copy(boardUi = it.boardUi.copy(cityRain = c.list, cityFetchedAtMillis = c.fetchedAtMillis)) }
+            }
+            val ui = _state.value.boardUi
+            if (ui.cityRain != null && System.currentTimeMillis() - ui.cityFetchedAtMillis in 0 until BOARD_FRESH_MS) return@launch
+            val r = repo.fetchCityRain() ?: return@launch
+            _state.update { it.copy(boardUi = it.boardUi.copy(cityRain = r, cityFetchedAtMillis = System.currentTimeMillis())) }
+        }
+    }
+
     private fun loadPublicReadingsIfOld() {
         if (System.currentTimeMillis() - publicLoadedAt > 20 * 60 * 1000) {
             publicLoadedAt = System.currentTimeMillis()
@@ -523,6 +536,8 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
                 if (r.isEmpty()) publicLoadedAt = 0L else _state.update { it.copy(publicReadings = r) }
                 // 0.12.0: the home alert card reads the same cached answer (no extra request).
                 if (r.isNotEmpty() && _state.value.boardUi.board == null) loadBoard(force = false)
+                // 0.13.1: the menu hides city rain while the organisation's list is stale, so read it (saved copy first).
+                if (r.isNotEmpty()) refreshCityRainQuietly()
             }
         }
     }

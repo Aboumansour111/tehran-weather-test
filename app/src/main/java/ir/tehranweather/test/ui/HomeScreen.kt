@@ -225,7 +225,10 @@ fun HomeScreen(
                     DrawerEntry(RainText.RAIN_6H, DrawerGlyph.RAIN6, mapC) { closeThen(onOpenRain6) }
                     DrawerEntry(RainText.RAIN_24H, DrawerGlyph.RAIN24, mapC) { closeThen(onOpenRain24) }
                     DrawerEntry(RainText.RECORD, DrawerGlyph.RECORD, recordsC) { closeThen(onOpenRainRecord) }
-                    DrawerEntry(BoardText.CITY_RAIN, DrawerGlyph.CITY_RAIN, mapC) { closeThen { onOpenBoard(Screen.CITY_RAIN) } }
+                    // 0.13.1: hidden while the organisation's city list is more than two days old (owner's decision, 2026-12-18).
+                    if (IrimoBoard.cityRainShown(state.boardUi.cityRain, System.currentTimeMillis())) {
+                        DrawerEntry(BoardText.CITY_RAIN, DrawerGlyph.CITY_RAIN, mapC) { closeThen { onOpenBoard(Screen.CITY_RAIN) } }
+                    }
                     DrawerGroup(RainText.GROUP_SETTINGS)
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
