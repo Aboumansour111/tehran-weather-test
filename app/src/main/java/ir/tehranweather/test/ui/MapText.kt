@@ -19,7 +19,10 @@ object MapText {
 
     /** "دمای ۴۱۲ ایستگاه، از −۸° تا ۲۴°". */
     fun tempSummary(n: Int, min: Double?, max: Double?): String =
-        "دمای " + Fmt.int(n) + " ایستگاه، از " + Fmt.temp(min) + " تا " + Fmt.temp(max)
+        "دمای " + Fmt.int(n) + " ایستگاه، از " + ltr(Fmt.temp(min)) + " تا " + ltr(Fmt.temp(max))
+
+    /** Keeps a signed temperature ("−۹°") in one piece inside a right-to-left sentence (screenshot review 0.13.0). */
+    private fun ltr(s: String): String = "\u2066" + s + "\u2069"
 
     /** "بارش در ۵۲ ایستگاه از ۴۳۰ ایستگاه گزارش‌دهنده". */
     fun rainSummary(wet: Int, n: Int): String = "بارش در " + Fmt.int(wet) + " ایستگاه از " + Fmt.int(n) + " ایستگاه گزارش‌دهنده"

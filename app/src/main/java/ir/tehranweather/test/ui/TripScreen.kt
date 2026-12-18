@@ -335,7 +335,7 @@ private fun StopList(plan: TripPlan, modifier: Modifier) {
 @Composable
 private fun StopBody(s: TripStop, departMillis: Long) {
     val p = LocalOrsi.current
-    // 0.13.0: compact card; «اکنون» and «هنگام رسیدن» share one line.
+    // 0.13.0: compact card; «اکنون» and «هنگام رسیدن» share one row (each may wrap to a second line instead of cutting the rain amount; screenshot review).
     val nowText = TripText.NOW + (if (s.nowObserved) " (" + TripText.OBSERVED + ")" else "") + " " +
         Fmt.temp(s.nowTempC) + (s.nowCode?.let { " " + WeatherCodes.persian(it) } ?: "")
     val etaText = TripText.AT_ARRIVAL + " " + if (s.hasForecast) {
@@ -358,9 +358,9 @@ private fun StopBody(s: TripStop, departMillis: Long) {
         }
         Spacer(Modifier.height(2.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(nowText, color = p.ink, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(nowText, color = p.ink, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Box(Modifier.padding(horizontal = 8.dp).width(1.dp).height(14.dp).background(p.hairline))
-            Text(etaText, color = if (s.hasForecast) p.ink else p.inkDim, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1.3f))
+            Text(etaText, color = if (s.hasForecast) p.ink else p.inkDim, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1.3f))
         }
     }
 }
