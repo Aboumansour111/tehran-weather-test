@@ -1,4 +1,4 @@
-# اُرسی: هواشناسی شهرهای کشور (Orsi Weather) — v0.12.0
+# اُرسی: هواشناسی شهرهای کشور (Orsi Weather) — v0.13.0
 
 `applicationId`: `ir.orsi.weather` · minSdk 24 · targetSdk 35 · حریم خصوصی: https://aboumansour111.github.io/tehran-weather-test/privacy.html
 
