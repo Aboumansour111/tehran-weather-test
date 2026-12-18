@@ -90,7 +90,13 @@ for pair in "extremes|سردترین و گرم‌ترین نقاط" "details|ج�
       if tap "ابر"; then sleep 3; shot "day_map_cloud"; fi ;;
     phenomena)
       shot "day_phenomena"
-      if tap "نقشه"; then sleep 3; shot "day_phenomena_map"; fi ;;
+      if tap "نقشه"; then
+        sleep 3; shot "day_phenomena_map"
+        # 0.14.0: double tap the map (zoom in), then a drag that must move the map, not the list
+        xy=$(find "پدیده‌های جوی" last)
+        if [ -n "$xy" ]; then set -- $xy; adb shell "input tap $1 $2; input tap $1 $2"; sleep 2; shot "day_phenomena_zoom"
+          adb shell input swipe $1 $2 $1 $(( $2 - 250 )) 400; sleep 2; shot "day_phenomena_zoom_drag"; fi
+      fi ;;
     *) shot "day_$name" ;;
   esac
   # one back from any tab returns home
@@ -104,6 +110,10 @@ sleep 15
 tap "منو" && sleep 2 && shot "night_drawer"
 adb shell input swipe 600 1900 600 600 400; sleep 2; shot "night_drawer_end"
 if tap "بارش" last; then sleep 12; shot "night_rain24"; if tap "رکورد امروز"; then sleep 4; shot "night_rain_record"; fi; fi
+adb shell input keyevent KEYCODE_BACK; sleep 2
+# 0.14.0: night colour maps (temperature is the default tab, then 24-hour rain)
+tap "منو" && sleep 1
+if tap "نقشهٔ هوای کشور" last; then sleep 12; shot "night_map_temp"; if tap "بارش ۲۴ ساعته"; then sleep 12; shot "night_map_rain24"; fi; fi
 adb shell input keyevent KEYCODE_BACK; sleep 2
 
 # 0.10.0 trip mode with a planned route (debug builds only honour orsi_trip): Tehran Mehrabad -> Isfahan.

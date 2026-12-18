@@ -7,7 +7,13 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -217,11 +223,27 @@ private fun PhenomenaMap(list: List<IrimoBoard.Phenomenon>, modifier: Modifier) 
                     .semantics { contentDescription = BoardText.PHENOMENA }
                     .onSizeChanged { box = androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) }
                     .pointerInput(Unit) {
-                        detectTransformGestures { centroid, pan, zoom, _ ->
-                            val ns = (scale * zoom).coerceIn(1f, 6f)
-                            val k = ns / scale
-                            offset = clampOffset((offset - centroid) * k + centroid + pan, ns)
-                            scale = ns
+                        // 0.14.0: the map is inside the list. Two fingers, or any drag while zoomed in, belong to the map:
+                        // they are taken in the Initial pass so the list never scrolls under them. At the first size a
+                        // one-finger drag still scrolls the page (so a big map never traps the list).
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            do {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val fingers = event.changes.count { it.pressed }
+                                if (fingers > 1 || scale > 1f) {
+                                    val zoom = event.calculateZoom()
+                                    val pan = event.calculatePan()
+                                    val centroid = event.calculateCentroid(useCurrent = false)
+                                    if (zoom != 1f || pan != Offset.Zero) {
+                                        val ns = (scale * zoom).coerceIn(1f, 6f)
+                                        val k = ns / scale
+                                        offset = clampOffset((offset - centroid) * k + centroid + pan, ns)
+                                        scale = ns
+                                    }
+                                    event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                }
+                            } while (event.changes.any { it.pressed })
                         }
                     }
                     .pointerInput(pts) {
