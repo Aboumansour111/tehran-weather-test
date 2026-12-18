@@ -40,12 +40,24 @@ object TripOrigin {
     }
 
     /**
-     * Live reading when wanted, present (with a temperature) and fresh; otherwise the model step for now;
-     * null when neither exists.
+     * In order: the station's live reading (temperature and condition) when wanted, present and fresh; else the same
+     * station's temperature from the national snapshot ([snap], public.json) when fresh; else the model step for now;
+     * null when none exists. The snapshot has no condition text, so the line then shows the temperature only.
      */
-    fun pick(live: IrimoCurrent?, liveStationId: String?, modelNow: MetNo.Step?, departMillis: Long, nowMillis: Long): OriginNow? {
-        if (live != null && live.tempC != null && wantsLive(departMillis, nowMillis) && isFresh(live.observedAtMillis, nowMillis)) {
+    fun pick(
+        live: IrimoCurrent?,
+        liveStationId: String?,
+        modelNow: MetNo.Step?,
+        departMillis: Long,
+        nowMillis: Long,
+        snap: PublicReading? = null,
+    ): OriginNow? {
+        val wanted = wantsLive(departMillis, nowMillis)
+        if (wanted && live != null && live.tempC != null && isFresh(live.observedAtMillis, nowMillis)) {
             return OriginNow(live.tempC, live.condition, observed = true, observedAtMillis = live.observedAtMillis, stationId = liveStationId)
+        }
+        if (wanted && snap != null && snap.tempC != null && isFresh(snap.dataTimeMillis, nowMillis)) {
+            return OriginNow(snap.tempC, null, observed = true, observedAtMillis = snap.dataTimeMillis, stationId = snap.stationId)
         }
         if (modelNow == null) return null
         val code = TripWeather.codeOf(modelNow)

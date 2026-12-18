@@ -284,7 +284,7 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
                 val originStation = TripOrigin.stationFor(o, stations)
                 val live = originStation?.let { repo.current(it.id) }
                 val modelNow = repo.modelSteps(o.point.lat, o.point.lon)?.let { TripWeather.stepAt(it, depart) }
-                val originNow = TripOrigin.pick(live, originStation?.id, modelNow, depart, System.currentTimeMillis())
+                val originNow = TripOrigin.pick(live, originStation?.id, modelNow, depart, System.currentTimeMillis(), snap = originStation?.let { observed[it.id] })
                 // the origin's own station on the list shows the same live reading
                 val stopsShown = if (originNow?.observed == true) stops.map { st ->
                     if (st.station.id == originNow.stationId) st.copy(nowTempC = originNow.tempC, nowObserved = true) else st

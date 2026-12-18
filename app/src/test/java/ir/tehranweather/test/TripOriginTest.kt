@@ -4,6 +4,7 @@ import ir.tehranweather.test.data.IrimoApiParser
 import ir.tehranweather.test.data.IrimoCurrent
 import ir.tehranweather.test.data.LatLon
 import ir.tehranweather.test.data.MetNo
+import ir.tehranweather.test.data.PublicReading
 import ir.tehranweather.test.data.Station
 import ir.tehranweather.test.data.TripEndpoint
 import ir.tehranweather.test.data.TripOrigin
@@ -69,6 +70,26 @@ class TripOriginTest {
         assertFalse(TripOrigin.pick(live(7.0, now + h), "1", model, now, now)!!.observed)
         // nothing at all
         assertNull(TripOrigin.pick(null, null, null, now, now))
+    }
+
+    @Test fun nationalSnapshotIsTheSecondChoice() {
+        val snap = PublicReading("40754", "تهران مهرآباد", "تهران", 2.0, 80.0, 35.69, 51.31, now - 50 * 60_000L)
+        // the station's own reading is five hours old (as seen live on 2026-12-18), the snapshot is fresh
+        val r = TripOrigin.pick(live(1.5, now - 5 * h), "40754", model, now, now, snap)!!
+        assertTrue(r.observed)
+        assertEquals(2.0, r.tempC!!, 0.0)
+        assertNull(r.condition)
+        assertEquals(now - 50 * 60_000L, r.observedAtMillis)
+        // a fresh own reading still wins
+        assertEquals(1.5, TripOrigin.pick(live(1.5, now), "40754", model, now, now, snap)!!.tempC!!, 0.0)
+        // a stale snapshot falls through to the forecast
+        assertFalse(TripOrigin.pick(null, null, model, now, now, snap.copy(dataTimeMillis = now - 4 * h))!!.observed)
+        // not wanted for a later departure
+        assertFalse(TripOrigin.pick(null, null, model, now + 2 * h, now, snap)!!.observed)
+    }
+
+    @Test fun parsesTheLiveApiStamp() {
+        assertEquals(now - 30 * 60_000L, TripOrigin.parseTimeMillis("Mon 2026-12-14 9:00 PM (UTC+03:30)"))
     }
 
     @Test fun originStationIsItsOwnOrTheNearestWithin50Km() {
