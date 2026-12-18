@@ -218,17 +218,11 @@ fun HomeScreen(
                     DrawerEntry(UiText.MAP, DrawerGlyph.MAP, mapC) { closeThen(onOpenMap) }
                     DrawerEntry(TripText.TRIP, DrawerGlyph.TRIP, mapC) { closeThen(onOpenTrip) }
                     DrawerEntry(BoardText.PHENOMENA, DrawerGlyph.BOLT, mapC) { closeThen { onOpenBoard(Screen.PHENOMENA) } }
-                    DrawerGroup(RainText.GROUP_RECORDS)
-                    DrawerEntry(UiText.COLDEST_NOW, DrawerGlyph.COLD, mapC) { closeThen(onOpenColdest) }
-                    DrawerEntry(UiText.WARMEST_NOW, DrawerGlyph.WARM, recordsC) { closeThen(onOpenWarmest) }
-                    DrawerEntry(BoardText.PROVINCE_TEMPS, DrawerGlyph.PROVINCE, recordsC) { closeThen { onOpenBoard(Screen.PROVINCE_TEMPS) } }
-                    DrawerEntry(RainText.RAIN_6H, DrawerGlyph.RAIN6, mapC) { closeThen(onOpenRain6) }
-                    DrawerEntry(RainText.RAIN_24H, DrawerGlyph.RAIN24, mapC) { closeThen(onOpenRain24) }
-                    DrawerEntry(RainText.RECORD, DrawerGlyph.RECORD, recordsC) { closeThen(onOpenRainRecord) }
-                    // 0.13.1: hidden while the organisation's city list is more than two days old (owner's decision, 2026-12-18).
-                    if (IrimoBoard.cityRainShown(state.boardUi.cityRain, System.currentTimeMillis())) {
-                        DrawerEntry(BoardText.CITY_RAIN, DrawerGlyph.CITY_RAIN, mapC) { closeThen { onOpenBoard(Screen.CITY_RAIN) } }
-                    }
+                    // 0.14.0: «دما و بارش» — two entries with inner tabs (was eight entries). «دمای استان‌ها» left the drawer
+                    // (the map's temperature tab shows the same); its screen stays in the code.
+                    DrawerGroup(GroupTabs.GROUP_TEMP_RAIN)
+                    DrawerEntry(GroupTabs.EXTREMES, DrawerGlyph.EXTREMES, recordsC) { closeThen(onOpenColdest) }
+                    DrawerEntry(GroupTabs.RAIN, DrawerGlyph.RAIN24, mapC) { closeThen(onOpenRain24) }
                     DrawerGroup(RainText.GROUP_SETTINGS)
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))

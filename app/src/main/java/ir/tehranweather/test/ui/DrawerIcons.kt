@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
 /** 0.11.0 drawer glyphs: thin hand-drawn line icons in one stroke weight, coloured by the orsi glass of their group. */
-enum class DrawerGlyph { HOME, STATIONS, DETAILS, MAP, TRIP, COLD, WARM, RAIN6, RAIN24, RECORD, BELL, ABOUT, BOLT, PROVINCE, CITY_RAIN }
+enum class DrawerGlyph { HOME, STATIONS, DETAILS, MAP, TRIP, COLD, WARM, RAIN6, RAIN24, RECORD, BELL, ABOUT, BOLT, PROVINCE, CITY_RAIN, EXTREMES }
 
 @Composable
 fun DrawerIcon(glyph: DrawerGlyph, color: Color, modifier: Modifier = Modifier) {
@@ -90,6 +90,14 @@ private fun DrawScope.drawGlyph(g: DrawerGlyph, c: Color) {
             line(12f, level, 12f, 16f)
             if (g == DrawerGlyph.COLD) { line(17.5f, 5f, 17.5f, 11f); line(15f, 8f, 20f, 8f) }
             else { drawCircle(c, 1.6f * u, Offset(18.5f * u, 6 * u), style = st) }
+        }
+        DrawerGlyph.EXTREMES -> {
+            // 0.14.0: one thermometer, half full, a snowflake cross on one side and a sun on the other (coldest and warmest).
+            drawRoundRect(c, Offset(10 * u, 3 * u), Size(4 * u, 12 * u), androidx.compose.ui.geometry.CornerRadius(2 * u), style = st)
+            drawCircle(c, 3.6f * u, Offset(12 * u, 17.5f * u), style = st)
+            line(12f, 9f, 12f, 16f)
+            line(4.5f, 5f, 4.5f, 11f); line(2f, 8f, 7f, 8f)
+            drawCircle(c, 1.8f * u, Offset(19.5f * u, 8 * u), style = st)
         }
         DrawerGlyph.RAIN6 -> drop(12 * u, 3.5f * u, 17 * u, c, st)
         DrawerGlyph.RAIN24 -> { drop(9 * u, 4 * u, 14 * u, c, st); drop(16.5f * u, 9 * u, 11 * u, c, st) }

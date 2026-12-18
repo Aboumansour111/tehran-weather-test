@@ -90,6 +90,7 @@ fun ExtremesScreen(
                 }
             }
             HeaderLattice()
+            ScreenTabs()
             LazyColumn(
                 Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),

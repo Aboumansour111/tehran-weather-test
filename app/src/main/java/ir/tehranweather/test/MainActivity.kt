@@ -24,6 +24,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.snap
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Composable
+import ir.tehranweather.test.data.IrimoBoard
+import ir.tehranweather.test.ui.GroupTabs
+import ir.tehranweather.test.ui.GroupTabRow
+import ir.tehranweather.test.ui.LocalScreenTabs
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -139,6 +144,21 @@ class MainActivity : ComponentActivity() {
                         },
                         label = "screen",
                     ) { screen ->
+                        // 0.14.0: inner tabs of the «دما و بارش» screens (back still returns home).
+                        val group = GroupTabs.groupOf(screen)
+                        val tabs: (@Composable () -> Unit)? = group?.let { g ->
+                            {
+                                GroupTabRow(screen, GroupTabs.tabsFor(g, IrimoBoard.cityRainShown(state.boardUi.cityRain, System.currentTimeMillis()))) { target ->
+                                    when (target) {
+                                        Screen.COLDEST, Screen.WARMEST -> vm.openExtremes(target)
+                                        Screen.RAIN6, Screen.RAIN24, Screen.RAIN_RECORD -> vm.openRain(target)
+                                        Screen.CITY_RAIN -> vm.openBoard(target)
+                                        else -> vm.open(target)
+                                    }
+                                }
+                            }
+                        }
+                        CompositionLocalProvider(LocalScreenTabs provides tabs) {
                         when (screen) {
                             Screen.HOME -> HomeScreen(
                                 state = state,
@@ -219,6 +239,7 @@ class MainActivity : ComponentActivity() {
                                 onLayer = vm::setMapLayer,
                                 onSelect = vm::selectStation,
                             )
+                        }
                         }
                     }
                 }
