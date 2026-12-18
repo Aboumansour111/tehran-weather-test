@@ -1,5 +1,6 @@
 package ir.tehranweather.test.ui
 
+import ir.tehranweather.test.data.TripOrigin
 import ir.tehranweather.test.ads.AdPlacement
 
 import androidx.compose.foundation.background
@@ -290,6 +291,12 @@ private fun Verdict(plan: TripPlan, modifier: Modifier) {
                 Text(v.title, color = if (v.level == TripSummary.Level.SAFE || v.level == TripSummary.Level.DANGER) tone else p.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(TripSummary.distanceLine(plan.route), color = p.inkDim, style = MaterialTheme.typography.bodySmall)
             }
+        }
+        plan.originNow?.let { on ->
+            Text(
+                TripText.originLine(Fmt.temp(on.tempC), on.condition, on.observedAtMillis?.takeIf { on.observed }?.let { TripOrigin.tehranClock(it) }),
+                color = p.ink, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp),
+            )
         }
         val more = v.lines.drop(1)
         if (more.isNotEmpty()) {

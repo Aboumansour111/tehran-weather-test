@@ -48,6 +48,8 @@ data class TripPlan(
     val departMillis: Long,
     val windowH: Int,
     val stops: List<TripStop>,
+    /** 0.14.0: weather now at the origin (live station reading when fresh, else the forecast). */
+    val originNow: OriginNow? = null,
 ) {
     val hazards: Set<TripHazard> get() = stops.flatMap { it.hazards }.toSet()
 }

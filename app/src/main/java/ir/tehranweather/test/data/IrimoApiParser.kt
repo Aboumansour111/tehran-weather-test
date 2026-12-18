@@ -45,6 +45,7 @@ object IrimoApiParser {
             rainMm = o.num("rain"),
             observedAt = o.text("update_time")?.let(::formatUpdateTime),
             windDirDeg = o.num("wind_direction_id")?.toInt(),
+            observedAtMillis = TripOrigin.parseTimeMillis(o.raw("update_time")),
         )
     }
 

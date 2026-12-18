@@ -55,6 +55,16 @@ object TripText {
     const val LEGEND_ESTIMATED = "مسیر تخمینی"
     const val LEGEND_GROUP = "چند ایستگاه (بزنید تا باز شود)"
 
+    // 0.14.0: weather now at the origin
+    const val ORIGIN_NOW = "هوای مبدأ، الان"
+    const val ORIGIN_FORECAST = "برآورد؛ اندازه‌گیری تازه‌ای نرسید"
+    fun measuredAt(hhmm: String): String = "اندازه‌گیری‌شده ساعت " + Fmt.clock(hhmm)
+
+    /** «هوای مبدأ، الان: ۱۲° صاف · اندازه‌گیری‌شده ساعت ۰۶:۳۰» (or «… · برآورد؛ …» when it is the forecast). */
+    fun originLine(tempText: String, condition: String?, measuredHhmm: String?): String =
+        ORIGIN_NOW + ": " + tempText + (condition?.let { " $it" } ?: "") + " · " +
+            (measuredHhmm?.let { measuredAt(it) } ?: ORIGIN_FORECAST)
+
     /** Legally required tile attribution; shown on the map itself, never translated. */
     const val OSM_ATTRIBUTION = "© OpenStreetMap contributors"
 
@@ -82,6 +92,7 @@ object TripText {
         STATIONS_ON_ROUTE, NO_STATIONS, NOW, AT_ARRIVAL, NO_FORECAST, HAZARDS, NO_HAZARDS, VIEW_MAP, VIEW_LIST,
         FROM_ORIGIN, OFF_ROUTE, OBSERVED, CLOSE, ERROR, PICK_HINT, NEED_LOCATION, DEPART_NOW, WARNINGS,
         LEGEND_ROUTE, LEGEND_HAZARD, LEGEND_ESTIMATED, LEGEND_GROUP,
+        ORIGIN_NOW, ORIGIN_FORECAST, measuredAt("06:30"), originLine("۱۲°", "صاف", "06:30"), originLine("۱۲°", null, null),
         ERROR_OFFLINE, RETRY, EDIT, RECENT, NO_MATCH, PICK_BOTH, SHOW_LEGEND, HIDE_LEGEND, progress(3, 11),
         TripSummary.SAFE, TripSummary.SAFE_NOTE, TripSummary.UNKNOWN, TripSummary.UNKNOWN_NOTE, TripSummary.NO_STATIONS_TITLE,
     )

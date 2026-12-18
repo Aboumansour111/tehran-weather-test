@@ -127,6 +127,11 @@ class WeatherRepository(private val context: Context) {
         r ?: Osrm.fallback(o, d)
     }
 
+    /** 0.14.0: live reading of one station (trip origin); null on any failure. */
+    suspend fun current(stationId: String): IrimoCurrent? = withContext(Dispatchers.IO) {
+        get(IrimoApiParser.currentUrl(stationId), irimo = true)?.let { runCatching { IrimoApiParser.parseCurrent(it) }.getOrNull() }
+    }
+
     /** Model time steps for a point; shares the on-device met.no cache with home and details. */
     suspend fun modelSteps(lat: Double, lon: Double): List<MetNo.Step>? = withContext(Dispatchers.IO) {
         modelBody(lat, lon)?.let { runCatching { MetNo.steps(it) }.getOrNull() }

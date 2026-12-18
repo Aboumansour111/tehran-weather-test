@@ -14,6 +14,7 @@ import ir.tehranweather.test.data.DeviceLocation
 import ir.tehranweather.test.data.Geo
 import ir.tehranweather.test.data.TripEndpoint
 import ir.tehranweather.test.data.TripMath
+import ir.tehranweather.test.data.TripOrigin
 import ir.tehranweather.test.data.TripPlan
 import ir.tehranweather.test.data.TripWeather
 import ir.tehranweather.test.data.ExtremesResult
@@ -279,7 +280,16 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }.awaitAll()
                 }
-                val plan = TripPlan(o, d, route, depart, windowH, stops)
+                // 0.14.0: «now» at the origin from the live station reading (own or nearest station) when fresh, else the forecast.
+                val originStation = TripOrigin.stationFor(o, stations)
+                val live = originStation?.let { repo.current(it.id) }
+                val modelNow = repo.modelSteps(o.point.lat, o.point.lon)?.let { TripWeather.stepAt(it, depart) }
+                val originNow = TripOrigin.pick(live, originStation?.id, modelNow, depart, System.currentTimeMillis())
+                // the origin's own station on the list shows the same live reading
+                val stopsShown = if (originNow?.observed == true) stops.map { st ->
+                    if (st.station.id == originNow.stationId) st.copy(nowTempC = originNow.tempC, nowObserved = true) else st
+                } else stops
+                val plan = TripPlan(o, d, route, depart, windowH, stopsShown, originNow)
                 _state.update { it.copy(trip = it.trip.copy(loading = false, plan = plan)) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

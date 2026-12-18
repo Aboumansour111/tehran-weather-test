@@ -27,6 +27,8 @@ data class IrimoCurrent(
     val rainMm: Double?,
     val observedAt: String?,
     val windDirDeg: Int? = null,
+    /** 0.14.0: [observedAt] as epoch millis (for freshness checks), null when unknown. */
+    val observedAtMillis: Long? = null,
 )
 
 @Serializable
