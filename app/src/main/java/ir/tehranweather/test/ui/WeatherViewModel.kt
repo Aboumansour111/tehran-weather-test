@@ -49,6 +49,8 @@ data class BoardUi(
     val cityFetchedAtMillis: Long = 0L,
     val loading: Boolean = false,
     val error: Boolean = false,
+    /** 0.13.0: what is shown is the copy saved on the device because the last attempt failed. */
+    val offline: Boolean = false,
 )
 
 /** 0.11.0: shared state of the three observed-precipitation screens (one sweep serves all three). */
@@ -443,25 +445,35 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
     fun loadBoard(force: Boolean) {
         if (boardJob?.isActive == true) return
         boardJob = viewModelScope.launch {
+            val wantCity = _state.value.screen == Screen.CITY_RAIN
+            // 0.13.0: show the copy saved on the device first (offline use, like the rain screens).
+            if (wantCity && _state.value.boardUi.cityRain == null) repo.loadCityRainCache()?.let { c ->
+                _state.update { if (it.boardUi.cityRain != null) it else it.copy(boardUi = it.boardUi.copy(cityRain = c.list, cityFetchedAtMillis = c.fetchedAtMillis)) }
+            }
+            if (!wantCity && _state.value.boardUi.board == null) repo.loadBoardCache()?.let { c ->
+                _state.update { if (it.boardUi.board != null) it else it.copy(boardUi = it.boardUi.copy(board = c.board, fetchedAtMillis = c.fetchedAtMillis)) }
+            }
             val now = System.currentTimeMillis()
             val ui = _state.value.boardUi
-            val wantCity = _state.value.screen == Screen.CITY_RAIN
             val boardFresh = ui.board != null && now - ui.fetchedAtMillis in 0 until BOARD_FRESH_MS
             val cityFresh = ui.cityRain != null && now - ui.cityFetchedAtMillis in 0 until BOARD_FRESH_MS
-            if (!force && (if (wantCity) cityFresh else boardFresh)) return@launch
+            if (!force && (if (wantCity) cityFresh else boardFresh)) {
+                _state.update { it.copy(boardUi = it.boardUi.copy(error = false, offline = false)) }
+                return@launch
+            }
             _state.update { it.copy(boardUi = it.boardUi.copy(loading = true, error = false)) }
             if (wantCity) {
                 val r = repo.fetchCityRain()
                 _state.update { s ->
-                    if (r != null) s.copy(boardUi = s.boardUi.copy(cityRain = r, cityFetchedAtMillis = System.currentTimeMillis(), loading = false))
-                    else s.copy(boardUi = s.boardUi.copy(loading = false, error = true))
+                    if (r != null) s.copy(boardUi = s.boardUi.copy(cityRain = r, cityFetchedAtMillis = System.currentTimeMillis(), loading = false, offline = false))
+                    else s.copy(boardUi = s.boardUi.copy(loading = false, error = true, offline = s.boardUi.cityRain != null))
                 }
             } else {
                 val stations = _state.value.stations.ifEmpty { repo.stations() }
                 val b = repo.fetchBoard(stations)
                 _state.update { s ->
-                    if (b != null) s.copy(boardUi = s.boardUi.copy(board = b, fetchedAtMillis = System.currentTimeMillis(), loading = false))
-                    else s.copy(boardUi = s.boardUi.copy(loading = false, error = true))
+                    if (b != null) s.copy(boardUi = s.boardUi.copy(board = b, fetchedAtMillis = System.currentTimeMillis(), loading = false, offline = false))
+                    else s.copy(boardUi = s.boardUi.copy(loading = false, error = true, offline = s.boardUi.board != null))
                 }
             }
         }

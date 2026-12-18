@@ -151,7 +151,7 @@ fun PhenomenaScreen(state: WeatherUiState, onBack: () -> Unit, onReload: () -> U
                 ui.board == null -> item { RainNotice(BoardText.ERROR, onReload) }
                 else -> {
                     if (ui.error) item { RainNotice(BoardText.REFRESH_FAILED, onReload) }
-                    if (ui.board.stale) item { RainNotice(BoardText.STALE, null) }
+                    if (IrimoBoard.staleAt(ui.board, System.currentTimeMillis())) item { RainNotice(BoardText.STALE, null) }
                     if (all.isEmpty()) item { RainNotice(BoardText.NO_PHENOMENA, null) }
                     else if (onMap) item { PhenomenaMap(shown, Modifier.padding(horizontal = 12.dp)) }
                     else {
@@ -172,7 +172,7 @@ fun PhenomenaScreen(state: WeatherUiState, onBack: () -> Unit, onReload: () -> U
                             if (i == 4 && shown.size > 6) item(key = "ad") { AdSlot(AdPlacement.PHENOMENA_LIST) }
                         }
                     }
-                    item { RainFoot(ui.fetchedAtMillis, ui.board.newestMillis, false, BoardText.PHENOMENA_NOTE) }
+                    item { RainFoot(ui.fetchedAtMillis, ui.board.newestMillis, ui.offline, BoardText.PHENOMENA_NOTE) }
                 }
             }
             item { Spacer(Modifier.navigationBarsPadding().height(16.dp)) }
@@ -262,7 +262,8 @@ fun ProvinceTempsScreen(state: WeatherUiState, onBack: () -> Unit, onReload: () 
                 ui.board == null && (ui.loading || !ui.error) -> item { BoardLoading() }
                 ui.board == null -> item { RainNotice(BoardText.ERROR, onReload) }
                 tab == 0 -> {
-                    if (ui.board.stale) item { RainNotice(BoardText.STALE, null) }
+                    if (ui.error) item { RainNotice(BoardText.REFRESH_FAILED, onReload) }
+                    if (IrimoBoard.staleAt(ui.board, System.currentTimeMillis())) item { RainNotice(BoardText.STALE, null) }
                     ranked.forEachIndexed { i, pt ->
                         item(key = "pt_" + pt.province) {
                             OrsiCard(Modifier.padding(horizontal = 12.dp), padding = 10) {
@@ -277,9 +278,10 @@ fun ProvinceTempsScreen(state: WeatherUiState, onBack: () -> Unit, onReload: () 
                         }
                         if (i == 2 && ranked.size > 4) item(key = "ad") { AdSlot(AdPlacement.PROVINCE_TEMPS_LIST) }
                     }
-                    item { RainFoot(ui.fetchedAtMillis, ui.board.newestMillis, false, BoardText.TEMPS_NOTE) }
+                    item { RainFoot(ui.fetchedAtMillis, ui.board.newestMillis, ui.offline, BoardText.TEMPS_NOTE) }
                 }
                 else -> {
+                    if (ui.error) item { RainNotice(BoardText.REFRESH_FAILED, onReload) }
                     minmax.forEachIndexed { i, (prov, list) ->
                         item(key = "mm_" + prov) {
                             OrsiCard(Modifier.padding(horizontal = 12.dp), padding = 10) {
@@ -294,7 +296,7 @@ fun ProvinceTempsScreen(state: WeatherUiState, onBack: () -> Unit, onReload: () 
                         }
                         if (i == 2 && minmax.size > 4) item(key = "ad2") { AdSlot(AdPlacement.PROVINCE_TEMPS_LIST) }
                     }
-                    item { RainFoot(ui.fetchedAtMillis, ui.board.newestMillis, false, BoardText.TEMPS_NOTE) }
+                    item { RainFoot(ui.fetchedAtMillis, ui.board.newestMillis, ui.offline, BoardText.TEMPS_NOTE) }
                 }
             }
             item { Spacer(Modifier.navigationBarsPadding().height(16.dp)) }
@@ -328,6 +330,7 @@ fun CityRainScreen(state: WeatherUiState, onBack: () -> Unit, onReload: () -> Un
                 list.isEmpty() -> item { RainNotice(BoardText.NO_CITY_RAIN, null) }
                 else -> {
                     // 0.12.0: the list is the organisation's own; when its newest entry is over a day old, say so first.
+                    if (ui.error) item { RainNotice(BoardText.REFRESH_FAILED, onReload) }
                     val newestCity = list.mapNotNull { it.stampMillis }.maxOrNull()
                     if (newestCity != null && System.currentTimeMillis() - newestCity > CITY_STALE_MS) item { RainNotice(BoardText.CITY_STALE, null) }
                     list.forEachIndexed { i, c ->
@@ -347,7 +350,7 @@ fun CityRainScreen(state: WeatherUiState, onBack: () -> Unit, onReload: () -> Un
                         }
                         if (i == 4 && list.size > 6) item(key = "ad") { AdSlot(AdPlacement.CITY_RAIN_LIST) }
                     }
-                    item { RainFoot(ui.cityFetchedAtMillis, list.mapNotNull { it.stampMillis }.maxOrNull(), false, BoardText.CITY_NOTE) }
+                    item { RainFoot(ui.cityFetchedAtMillis, list.mapNotNull { it.stampMillis }.maxOrNull(), ui.offline, BoardText.CITY_NOTE) }
                 }
             }
             item { Spacer(Modifier.navigationBarsPadding().height(16.dp)) }

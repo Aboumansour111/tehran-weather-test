@@ -73,4 +73,19 @@ class IrimoBoardTest {
             listOf(0.0, 0.1, 1.0, 5.0, 10.0, 25.0, 50.0).map { RainIntensity.label(it) })
         assertNull(IrimoBoard.parsePwRain("<html>"))
     }
+
+    @Test fun savedBoardAndCityRainRoundTrip() {
+        val saved = IrimoBoard.decodeBoard(IrimoBoard.encodeBoard(board, newest))!!
+        assertEquals(board, saved.board)
+        assertEquals(newest, saved.fetchedAtMillis)
+        val city = IrimoBoard.parsePwRain(res("pwrain_sample.json"))!!
+        val c = IrimoBoard.decodeCityRain(IrimoBoard.encodeCityRain(city, newest))!!
+        assertEquals(city, c.list)
+        assertNull(IrimoBoard.decodeBoard("not json"))
+    }
+
+    @Test fun savedBoardBecomesStaleWithTime() {
+        assertFalse(IrimoBoard.staleAt(board, newest + 60 * 60_000L))
+        assertTrue(IrimoBoard.staleAt(board, newest + 9 * 3_600_000L))
+    }
 }

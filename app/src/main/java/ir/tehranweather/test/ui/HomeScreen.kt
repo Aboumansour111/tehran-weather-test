@@ -295,7 +295,7 @@ private fun HomeBody(
     val alert = remember(state.boardUi.board, state.station) {
         val b = state.boardUi.board
         val st = state.station
-        if (b == null || st == null || b.stale) null else IrimoBoard.alertFor(IrimoBoard.phenomena(b), st.province)
+        if (b == null || st == null || IrimoBoard.staleAt(b, System.currentTimeMillis())) null else IrimoBoard.alertFor(IrimoBoard.phenomena(b), st.province)
     }
     Box(Modifier.fillMaxSize().background(p.bg)) {
         PullToRefreshBox(isRefreshing = state.loading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {

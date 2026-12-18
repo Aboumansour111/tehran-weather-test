@@ -1,5 +1,6 @@
 package ir.tehranweather.test.data
 
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -32,6 +33,7 @@ object IrimoBoard {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** One station's last report, restricted to the stations of the app. */
+    @Serializable
     data class Obs(
         val station: Station,
         val t: Double?,
@@ -41,7 +43,24 @@ object IrimoBoard {
         val stampMillis: Long,
     )
 
+    @Serializable
     data class Board(val obs: List<Obs>, val newestMillis: Long?, val stale: Boolean)
+
+    /** 0.13.0: the last good board saved on the device (shown offline, like the rain screens). */
+    @Serializable
+    data class SavedBoard(val board: Board, val fetchedAtMillis: Long)
+
+    /** 0.13.0: the last good city rain list saved on the device. */
+    @Serializable
+    data class SavedCityRain(val list: List<CityRain>, val fetchedAtMillis: Long)
+
+    fun encodeBoard(b: Board, fetchedAtMillis: Long): String = json.encodeToString(SavedBoard.serializer(), SavedBoard(b, fetchedAtMillis))
+    fun decodeBoard(s: String): SavedBoard? = runCatching { json.decodeFromString(SavedBoard.serializer(), s) }.getOrNull()
+    fun encodeCityRain(l: List<CityRain>, fetchedAtMillis: Long): String = json.encodeToString(SavedCityRain.serializer(), SavedCityRain(l, fetchedAtMillis))
+    fun decodeCityRain(s: String): SavedCityRain? = runCatching { json.decodeFromString(SavedCityRain.serializer(), s) }.getOrNull()
+
+    /** Stale at [nowMillis]: flagged when parsed, or a saved board whose newest report is now over [STALE_MS] old. */
+    fun staleAt(b: Board, nowMillis: Long): Boolean = b.stale || b.newestMillis == null || nowMillis - b.newestMillis > STALE_MS
 
     fun parse(body: String, stations: List<Station>, nowMillis: Long): Board? {
         val root = runCatching { json.parseToJsonElement(body) }.getOrNull() as? JsonArray ?: return null
@@ -204,6 +223,7 @@ object IrimoBoard {
 
     // ---- city rain (pwrain.php) -----------------------------------------------------------------
 
+    @Serializable
     data class CityRain(val city: String, val province: String, val mm: Double, val stampMillis: Long?)
 
     fun parsePwRain(body: String): List<CityRain>? {

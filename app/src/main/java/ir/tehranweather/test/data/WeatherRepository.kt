@@ -64,6 +64,9 @@ class WeatherRepository(private val context: Context) {
     // 0.8.9: renamed so a sweep saved from the old model source is never shown again.
     private val extremesFile = File(cacheDir, "extremes_irimo.json").also { File(cacheDir, "extremes.json").delete() }
     private val rainFile = File(cacheDir, "rain_irimo.json")
+    // 0.13.0: last good boards on disk, so the phenomena, province and city rain screens work offline.
+    private val boardFile = File(cacheDir, "board_irimo.json")
+    private val cityRainFile = File(cacheDir, "cityrain_irimo.json")
 
     private fun cacheFile(stationId: String) = File(cacheDir, "snap_$stationId.json")
 
@@ -229,12 +232,25 @@ class WeatherRepository(private val context: Context) {
     /** 0.12.0: phenomena and province temperatures, from the same shared public.json body (no new request). */
     suspend fun fetchBoard(stations: List<Station>): IrimoBoard.Board? = withContext(Dispatchers.IO) {
         val body = publicBody() ?: return@withContext null
-        runCatching { IrimoBoard.parse(body, stations, System.currentTimeMillis()) }.getOrNull()
+        val now = System.currentTimeMillis()
+        val b = runCatching { IrimoBoard.parse(body, stations, now) }.getOrNull()
+        if (b != null) writeAtomic(boardFile, IrimoBoard.encodeBoard(b, now))
+        b
+    }
+
+    suspend fun loadBoardCache(): IrimoBoard.SavedBoard? = withContext(Dispatchers.IO) {
+        runCatching { if (boardFile.exists()) IrimoBoard.decodeBoard(boardFile.readText()) else null }.getOrNull()
+    }
+
+    suspend fun loadCityRainCache(): IrimoBoard.SavedCityRain? = withContext(Dispatchers.IO) {
+        runCatching { if (cityRainFile.exists()) IrimoBoard.decodeCityRain(cityRainFile.readText()) else null }.getOrNull()
     }
 
     /** 0.12.0: city rain list (pwrain.php, the organisation's own answer; nothing about the user is sent). */
     suspend fun fetchCityRain(): List<IrimoBoard.CityRain>? = withContext(Dispatchers.IO) {
-        get(IrimoBoard.PWRAIN_URL, irimo = true)?.let { IrimoBoard.parsePwRain(it) }
+        val r = get(IrimoBoard.PWRAIN_URL, irimo = true)?.let { IrimoBoard.parsePwRain(it) }
+        if (r != null) writeAtomic(cityRainFile, IrimoBoard.encodeCityRain(r, System.currentTimeMillis()))
+        r
     }
 
     suspend fun loadRainCache(): RainResult? = withContext(Dispatchers.IO) {
