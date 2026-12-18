@@ -147,7 +147,7 @@ class MainActivity : ComponentActivity() {
                         // 0.14.0: inner tabs of the «دما و بارش» screens (back still returns home).
                         val group = GroupTabs.groupOf(screen)
                         val tabs: (@Composable () -> Unit)? = group?.let { g ->
-                            {
+                            @Composable {
                                 GroupTabRow(screen, GroupTabs.tabsFor(g, IrimoBoard.cityRainShown(state.boardUi.cityRain, System.currentTimeMillis()))) { target ->
                                     when (target) {
                                         Screen.COLDEST, Screen.WARMEST -> vm.openExtremes(target)

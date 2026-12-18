@@ -71,7 +71,8 @@ internal fun RainHeader(title: String, loading: Boolean, onBack: () -> Unit, onR
             Icon(Icons.Filled.Refresh, contentDescription = UiText.RELOAD, tint = if (loading) p.inkFaint else p.ink)
         }
     }
-    HeaderLattice()    ScreenTabs()
+    HeaderLattice()
+    ScreenTabs()
 }
 
 @Composable
