@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -320,10 +321,10 @@ private fun Fact(label: String, value: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun StopList(plan: TripPlan, modifier: Modifier) {
-    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item { Text(TripText.STATIONS_ON_ROUTE, color = LocalOrsi.current.ink, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp)) }
         items(plan.stops, key = { it.station.id }) { s ->
-            OrsiCard(Modifier.padding(horizontal = 12.dp), padding = 10) { StopBody(s, plan.departMillis) }
+            OrsiCard(Modifier.padding(horizontal = 12.dp), padding = 8) { StopBody(s, plan.departMillis) }
         }
         // 0.11.0: banner at the end of the route list (list view only, never over the trip map).
         if (plan.stops.isNotEmpty()) item(key = "ad") { AdSlot(AdPlacement.TRIP_LIST) }
@@ -334,47 +335,32 @@ private fun StopList(plan: TripPlan, modifier: Modifier) {
 @Composable
 private fun StopBody(s: TripStop, departMillis: Long) {
     val p = LocalOrsi.current
-    Column {
+    // 0.13.0: compact card; «اکنون» and «هنگام رسیدن» share one line.
+    val nowText = TripText.NOW + (if (s.nowObserved) " (" + TripText.OBSERVED + ")" else "") + " " +
+        Fmt.temp(s.nowTempC) + (s.nowCode?.let { " " + WeatherCodes.persian(it) } ?: "")
+    val etaText = TripText.AT_ARRIVAL + " " + if (s.hasForecast) {
+        Fmt.temp(s.etaTempC) + (s.etaCode?.let { " " + WeatherCodes.persian(it) } ?: "") +
+            (s.etaPrecipMm?.takeIf { it >= 0.1 }?.let { "، " + UiText.PRECIP + " " + Fmt.mm(it) } ?: "") +
+            (s.etaWindKmh?.let { "، " + UiText.WIND + " " + Fmt.windKmh(it) } ?: "")
+    } else TripText.NO_FORECAST
+    val hazards = TripHazard.entries.filter { it in s.hazards }.joinToString("، ") { it.label }
+    Column(Modifier.semantics(mergeDescendants = true) {}) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(s.station.nameFa, color = p.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text(
-                TripText.km(s.alongKm) + " " + TripText.FROM_ORIGIN + " · " + etaLabel(s.etaMillis, departMillis),
-                color = p.inkDim, style = MaterialTheme.typography.labelMedium,
-            )
-        }
-        Spacer(Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(TripText.NOW + if (s.nowObserved) " · " + TripText.OBSERVED else "", color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
+            Text(s.station.nameFa, color = p.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (hazards.isNotEmpty()) {
                 Text(
-                    Fmt.temp(s.nowTempC) + (s.nowCode?.let { " · " + WeatherCodes.persian(it) } ?: ""),
-                    color = p.ink, style = MaterialTheme.typography.bodyMedium,
+                    "⚠ $hazards",
+                    color = if (p.night) p.bg else Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 6.dp).clip(RoundedCornerShape(8.dp)).background(HAZARD_RED).padding(horizontal = 6.dp, vertical = 1.dp),
                 )
             }
-            Column(Modifier.weight(1f)) {
-                Text(TripText.AT_ARRIVAL, color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
-                if (s.hasForecast) {
-                    Text(
-                        Fmt.temp(s.etaTempC) + (s.etaCode?.let { " · " + WeatherCodes.persian(it) } ?: ""),
-                        color = p.ink, style = MaterialTheme.typography.bodyMedium,
-                    )
-                    val extra = listOfNotNull(
-                        s.etaWindKmh?.let { UiText.WIND + " " + Fmt.windKmh(it) },
-                        s.etaPrecipMm?.takeIf { it >= 0.1 }?.let { UiText.PRECIP + " " + Fmt.mm(it) },
-                    ).joinToString(" · ")
-                    if (extra.isNotEmpty()) Text(extra, color = p.inkDim, style = MaterialTheme.typography.labelSmall)
-                } else {
-                    Text(TripText.NO_FORECAST, color = p.inkDim, style = MaterialTheme.typography.bodySmall)
-                }
-            }
+            Text(TripText.km(s.alongKm) + " · " + etaLabel(s.etaMillis, departMillis), color = p.inkDim, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
-        if (s.hazards.isNotEmpty()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "⚠ " + TripHazard.entries.filter { it in s.hazards }.joinToString("، ") { it.label },
-                color = if (LocalOrsi.current.night) LocalOrsi.current.bg else Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(HAZARD_RED).padding(horizontal = 8.dp, vertical = 2.dp),
-            )
+        Spacer(Modifier.height(2.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(nowText, color = p.ink, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Box(Modifier.padding(horizontal = 8.dp).width(1.dp).height(14.dp).background(p.hairline))
+            Text(etaText, color = if (s.hasForecast) p.ink else p.inkDim, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1.3f))
         }
     }
 }
