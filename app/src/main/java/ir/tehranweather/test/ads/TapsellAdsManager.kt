@@ -22,8 +22,20 @@ import java.lang.ref.WeakReference
  * Tapsell Plus, standard 320x50 banner only (no interstitials, no rewarded). Every SDK call is guarded:
  * any failure, no-fill or crash inside the SDK reports false so the slot stays collapsed. Nothing here blocks the UI.
  */
+internal enum class Init { NONE, STARTED, READY, FAILED }
+
+/** 0.14.0: init rules (unit-tested in AdsInitPolicyTest). */
+internal object TapsellInitPolicy {
+    const val RETRY_AFTER_MS = 60_000L
+
+    /** Either callback lets banner requests go ahead: a failure is per mediated network, not the whole SDK. */
+    fun afterCallback(success: Boolean): Init = Init.READY
+
+    /** An init that threw is tried again with the next banner, at most once a minute. */
+    fun mayRetry(failedAtMillis: Long, nowMillis: Long): Boolean = nowMillis - failedAtMillis >= RETRY_AFTER_MS
+}
+
 class TapsellAdsManager(private val appKey: String, private val bannerZone: String) : AdsManager {
-    private enum class Init { NONE, STARTED, READY, FAILED }
 
     private val main = Handler(Looper.getMainLooper())
     private var init = Init.NONE
@@ -32,21 +44,31 @@ class TapsellAdsManager(private val appKey: String, private val bannerZone: Stri
 
     private class Shown(val activity: WeakReference<Activity>, val container: WeakReference<ViewGroup>, var responseId: String? = null)
 
+    private var failedAt = 0L
+
     override fun initialize(activity: Activity) {
-        if (init != Init.NONE) return
+        if (init == Init.STARTED || init == Init.READY) return
+        // 0.14.0: an init that threw (e.g. no network at start) is tried again, at most once a minute.
+        if (init == Init.FAILED && !TapsellInitPolicy.mayRetry(failedAt, System.currentTimeMillis())) return
         init = Init.STARTED
         val app = activity.applicationContext
         // Posted so the SDK starts after the first frame instead of inside onCreate.
         main.post {
             guard("init") {
                 TapsellPlus.initialize(app, appKey, object : TapsellPlusInitListener {
-                    override fun onInitializeSuccess(adNetworks: AdNetworks) = onMain { init = Init.READY; drain() }
+                    override fun onInitializeSuccess(adNetworks: AdNetworks) = onMain {
+                        // as in Tapsell's own sample: consent is given right after a successful init
+                        guard("consent") { TapsellPlus.setGDPRConsent(app, true) }
+                        init = TapsellInitPolicy.afterCallback(success = true); drain()
+                    }
+                    // 0.14.0: this is reported per mediated ad network (Tapsell's sample only logs it). It used to mark
+                    // the whole SDK failed, so one unreachable network (or a failure after the success) stopped every banner.
                     override fun onInitializeFailed(adNetworks: AdNetworks, error: AdNetworkError) = onMain {
-                        Log.w(TAG, "init failed: ${error.errorMessage}")
-                        init = Init.FAILED; drain()
+                        Log.w(TAG, "init failed for ${adNetworks.name}: ${error.errorMessage}")
+                        init = TapsellInitPolicy.afterCallback(success = false); drain()
                     }
                 })
-            } ?: run { init = Init.FAILED; drain() }
+            } ?: run { init = Init.FAILED; failedAt = System.currentTimeMillis(); drain() }
         }
     }
 
@@ -56,7 +78,7 @@ class TapsellAdsManager(private val appKey: String, private val bannerZone: Stri
         shown[placement]?.container?.get()?.let { destroyBanner(placement, it) }
         val entry = Shown(WeakReference(activity), WeakReference(container))
         shown[placement] = entry
-        if (init == Init.NONE) initialize(activity)
+        if (init == Init.NONE || init == Init.FAILED) initialize(activity)
         val request = { request(placement, entry, onResult) }
         if (init == Init.READY || init == Init.FAILED) request() else pending += request
     }
@@ -76,14 +98,20 @@ class TapsellAdsManager(private val appKey: String, private val bannerZone: Stri
                         onResult(false); return@onMain
                     }
                     entry.responseId = id
-                    guard("show") {
-                        TapsellPlus.showStandardBannerAd(a, id, c, object : AdShowListener() {
-                            override fun onError(error: TapsellPlusErrorModel) = onMain {
-                                Log.i(TAG, "banner show error: ${error.errorMessage}"); onResult(false)
-                            }
-                        })
-                        onResult(true)
-                    } ?: onResult(false)
+                    // 0.14.0: open the slot first (it is 0 dp tall while empty) and show once the container has its
+                    // 50 dp height, so the banner is never laid out into a zero-height view.
+                    onResult(true)
+                    whenSized(c) {
+                        val a2 = entry.activity.get()
+                        if (a2 == null || a2.isFinishing || a2.isDestroyed || shown[placement] !== entry) return@whenSized
+                        guard("show") {
+                            TapsellPlus.showStandardBannerAd(a2, id, c, object : AdShowListener() {
+                                override fun onError(error: TapsellPlusErrorModel) = onMain {
+                                    Log.i(TAG, "banner show error: ${error.errorMessage}"); onResult(false)
+                                }
+                            })
+                        } ?: onResult(false)
+                    }
                 }
 
                 override fun error(message: String) = onMain { Log.i(TAG, "no banner: $message"); onResult(false) }
@@ -99,6 +127,20 @@ class TapsellAdsManager(private val appKey: String, private val bannerZone: Stri
         val a = entry.activity.get() ?: return
         val c = entry.container.get() ?: return
         guard("destroy") { TapsellPlus.destroyStandardBanner(a, id, c) }
+    }
+
+    /** Runs [block] once [v] has a height (or after [SIZE_WAIT_MS] at the latest). */
+    private fun whenSized(v: ViewGroup, block: () -> Unit) {
+        if (v.height > 0) { block(); return }
+        var done = false
+        val fire = { if (!done) { done = true; block() } }
+        val listener = object : android.view.View.OnLayoutChangeListener {
+            override fun onLayoutChange(view: android.view.View, left: Int, top: Int, right: Int, bottom: Int, oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int) {
+                if (bottom - top > 0) { view.removeOnLayoutChangeListener(this); fire() }
+            }
+        }
+        v.addOnLayoutChangeListener(listener)
+        main.postDelayed({ v.removeOnLayoutChangeListener(listener); fire() }, SIZE_WAIT_MS)
     }
 
     private fun drain() {
@@ -118,7 +160,7 @@ class TapsellAdsManager(private val appKey: String, private val bannerZone: Stri
         Log.w(TAG, "tapsell $what failed", e); null
     }
 
-    private companion object { const val TAG = "OrsiAds" }
+    private companion object { const val TAG = "OrsiAds"; const val SIZE_WAIT_MS = 1_000L }
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
