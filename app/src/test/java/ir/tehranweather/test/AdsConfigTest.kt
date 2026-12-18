@@ -34,6 +34,22 @@ class AdsConfigTest {
         listOf("MapScreen.kt", "TripMap.kt", "AboutScreen.kt", "PrivacyText.kt").forEach { assertFalse(it, it in used) }
     }
 
+    /**
+     * 0.13.0: no new slot. The map's new colour tabs (temperature, 24-hour rain) and the zoomable phenomena map carry
+     * no banner; the slot list stays the twelve of docs/ADS.md.
+     */
+    @Test fun colourMapsAndPhenomenaMapCarryNoBanner() {
+        val ui = File("src/main/java/ir/tehranweather/test/ui")
+        assertFalse(File(ui, "MapScreen.kt").readText().contains("AdSlot("))
+        assertFalse(File(ui, "MapText.kt").readText().contains("AdSlot("))
+        val board = File(ui, "BoardScreens.kt").readText()
+        val map = board.substringAfter("private fun PhenomenaMap(").substringBefore("/** «دمای استان‌ها»")
+        assertFalse(map.contains("AdSlot("))
+        assertEquals(12, ir.tehranweather.test.ads.AdPlacement.entries.size)
+        val doc = File("../docs/ADS.md").readText()
+        ir.tehranweather.test.ads.AdPlacement.entries.forEach { assertTrue(it.name, doc.contains("`" + it.name + "`")) }
+    }
+
     /** 0.10.0: foreground location is allowed (nearest station, trip origin); background location and phone state never. */
     @Test fun noAdIdBackgroundLocationOrPhonePermission() {
         val manifest = File("src/main/AndroidManifest.xml").readText()
