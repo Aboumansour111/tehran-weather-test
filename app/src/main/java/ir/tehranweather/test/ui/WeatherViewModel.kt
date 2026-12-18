@@ -111,7 +111,7 @@ data class WeatherUiState(
     val screen: Screen = Screen.HOME,
     val extremes: ExtremesUi = ExtremesUi(),
     val details: DetailsUi = DetailsUi(),
-    val mapLayer: MapLayer = MapLayer.CLOUD,
+    val mapLayer: MapLayer = MapLayer.TEMP,
     val locate: LocateUi = LocateUi(),
     val trip: TripUi = TripUi(),
     val rain: RainUi = RainUi(),
@@ -381,9 +381,20 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
     fun openMap() {
         open(Screen.MAP)
         loadExtremes(force = false, needLayers = true)
+        if (_state.value.mapLayer == MapLayer.RAIN24) loadRain(force = false)
     }
 
-    fun setMapLayer(l: MapLayer) = _state.update { it.copy(mapLayer = l) }
+    fun setMapLayer(l: MapLayer) {
+        _state.update { it.copy(mapLayer = l) }
+        // 0.13.0: the 24-hour rain map reads the rain screens' sweep (and its saved copy).
+        if (l == MapLayer.RAIN24) loadRain(force = false)
+    }
+
+    /** Map reload: the national sweep, and the rain sweep too when the 24-hour rain map is shown. */
+    fun reloadMap() {
+        loadExtremes(force = true, needLayers = true)
+        if (_state.value.mapLayer == MapLayer.RAIN24) loadRain(force = true)
+    }
 
     /** Opens "more details" for the current station; fetched only here, cached 30 minutes per station. */
     fun openDetails() {

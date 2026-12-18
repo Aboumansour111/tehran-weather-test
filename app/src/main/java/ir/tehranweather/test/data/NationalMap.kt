@@ -2,11 +2,19 @@ package ir.tehranweather.test.data
 
 import kotlin.math.hypot
 
-/** Layers of the national cloud / precipitation / thunder map. */
-enum class MapLayer { CLOUD, PRECIP, THUNDER }
+/**
+ * Layers of the national map. 0.13.0: TEMP (observed temperature) and RAIN24 (observed 24-hour precipitation) are
+ * continuous colour maps after quality control ([ObservedField]); the first three keep their 0..3 levels.
+ */
+enum class MapLayer {
+    CLOUD, PRECIP, THUNDER, TEMP, RAIN24;
+
+    /** True for the colour maps drawn from real values (°C, mm) instead of levels. */
+    val continuous: Boolean get() = this == TEMP || this == RAIN24
+}
 
 /** One dot of the map: a station with its level (0 = nothing … 3 = most) on the chosen layer. */
-data class MapPoint(val station: Station, val level: Int, val reading: StationTemp)
+data class MapPoint(val station: Station, val level: Int, val reading: StationTemp? = null, val value: Double? = null)
 
 /**
  * National map drawn from the shared national sweep (IRIMO observations): each station is a dot at its coordinates
@@ -64,6 +72,8 @@ object NationalMap {
             }
         }
         MapLayer.THUNDER -> level(layer, r)?.toFloat()
+        MapLayer.TEMP -> r.tempC.toFloat()
+        MapLayer.RAIN24 -> null
     }
 
     /**
@@ -72,7 +82,15 @@ object NationalMap {
      * cells outside the border or with no station nearby are NaN.
      */
     fun field(points: List<MapPoint>, layer: MapLayer, cols: Int, rows: Int, radiusDeg: Double = 1.3): FloatArray {
-        val vals = points.mapNotNull { p -> value(layer, p.reading)?.let { Triple(p.station.lat!!, p.station.lon!!, it) } }
+        val vals = points.mapNotNull { p ->
+            val v = p.value?.toFloat() ?: p.reading?.let { value(layer, it) }
+            v?.let { Triple(p.station.lat!!, p.station.lon!!, it) }
+        }
+        return fieldOf(vals, cols, rows, radiusDeg)
+    }
+
+    /** 0.13.0: the same smooth field from plain (lat, lon, value) samples. */
+    fun fieldOf(vals: List<Triple<Double, Double, Float>>, cols: Int, rows: Int, radiusDeg: Double = 1.3): FloatArray {
         val out = FloatArray(cols * rows) { Float.NaN }
         val r2 = radiusDeg * radiusDeg
         for (row in 0 until rows) {
@@ -117,7 +135,14 @@ object NationalMap {
         MapLayer.CLOUD -> cloudLevel(r.cloudCover)
         MapLayer.PRECIP -> precipLevel(r.precipMm, r.weatherCode)
         MapLayer.THUNDER -> if (r.cape == null && r.weatherCode == null) null else ThunderRisk.of(r.cape, r.weatherCode).level
+        MapLayer.TEMP -> 1
+        MapLayer.RAIN24 -> null
     }
+
+    /** 0.13.0: map points of a colour map (quality-controlled samples; level 1 when the value is above zero rain). */
+    fun samplePoints(kept: List<FieldSample>, layer: MapLayer): List<MapPoint> = kept.map { s ->
+        MapPoint(s.station, if (layer == MapLayer.RAIN24 && s.value <= 0.0) 0 else 1, null, s.value)
+    }.sortedBy { it.value ?: 0.0 }
 
     /** True when a saved sweep predates the map fields and must be fetched again for the map. */
     fun hasLayers(result: ExtremesResult): Boolean = result.readings.any { it.cloudCover != null || it.weatherCode != null }

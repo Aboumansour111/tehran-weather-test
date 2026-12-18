@@ -58,7 +58,7 @@ object UiText {
     const val EXTREMES_REFRESH_FAILED = "به‌روزرسانی ممکن نشد؛ آخرین نتیجهٔ ذخیره‌شده نمایش داده می‌شود."
     const val STATION_WORD = "ایستگاه"
     const val DETAILS = "جزئیات بیشتر"
-    const val MAP = "نقشهٔ ابر، بارش و رعدوبرق"
+    const val MAP = "نقشهٔ هوای کشور"
     const val LAYER_CLOUD = "ابر"
     const val LAYER_PRECIP = "بارش"
     const val LAYER_THUNDER = "رعدوبرق"
@@ -170,6 +170,8 @@ object UiText {
         ir.tehranweather.test.data.MapLayer.CLOUD -> listOf(NO_CLOUD, LEVEL_LOW, LEVEL_MID, CLOUD_FULL)
         ir.tehranweather.test.data.MapLayer.PRECIP -> listOf(NO_PRECIP, LEVEL_LOW, LEVEL_MID, LEVEL_HIGH)
         ir.tehranweather.test.data.MapLayer.THUNDER -> listOf(NO_THUNDER, LEVEL_LOW, LEVEL_MID, LEVEL_HIGH)
+        // 0.13.0: the colour maps draw their own value legend (MapText)
+        ir.tehranweather.test.data.MapLayer.TEMP, ir.tehranweather.test.data.MapLayer.RAIN24 -> emptyList()
     }
 
     /** "بارش در ۱۲ ایستگاه از ۵۸۰ ایستگاه". */
@@ -178,6 +180,8 @@ object UiText {
             ir.tehranweather.test.data.MapLayer.CLOUD -> "ابر"
             ir.tehranweather.test.data.MapLayer.PRECIP -> "بارش"
             ir.tehranweather.test.data.MapLayer.THUNDER -> "خطر رعدوبرق"
+            ir.tehranweather.test.data.MapLayer.TEMP -> "دما"
+            ir.tehranweather.test.data.MapLayer.RAIN24 -> "بارش ۲۴ ساعته"
         }
         return what + " در " + Fmt.int(active) + " " + STATION_WORD + " از " + Fmt.int(total) + " " + STATION_WORD
     }

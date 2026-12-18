@@ -197,7 +197,7 @@ class DetailsAndMapTest {
 
     @Test fun labelsAreListedAndPersian() {
         assertTrue(UiText.all.containsAll(listOf(UiText.DETAILS, UiText.MAP, UiText.AIR_QUALITY, UiText.THUNDER_RISK)))
-        assertEquals("نقشهٔ ابر، بارش و رعدوبرق", UiText.MAP)
+        assertEquals("نقشهٔ هوای کشور", UiText.MAP) // 0.13.0: temperature and 24-hour rain joined the map
         assertEquals(4, UiText.levels(MapLayer.PRECIP).size)
         assertEquals("بارش در ۱۲ ایستگاه از ۵۸۰ ایستگاه", UiText.activeOn(MapLayer.PRECIP, 12, 580))
     }

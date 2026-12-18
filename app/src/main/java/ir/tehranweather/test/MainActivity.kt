@@ -215,7 +215,7 @@ class MainActivity : ComponentActivity() {
                             Screen.MAP -> MapScreen(
                                 state = state,
                                 onBack = { vm.open(Screen.HOME) },
-                                onReload = { vm.loadExtremes(force = true, needLayers = true) },
+                                onReload = vm::reloadMap,
                                 onLayer = vm::setMapLayer,
                                 onSelect = vm::selectStation,
                             )

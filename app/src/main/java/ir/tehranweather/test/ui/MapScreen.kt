@@ -1,6 +1,10 @@
 package ir.tehranweather.test.ui
 
 import androidx.compose.foundation.Canvas
+import ir.tehranweather.test.data.CleanField
+import ir.tehranweather.test.data.ObservedField
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -76,8 +80,21 @@ fun MapScreen(
     val ex = state.extremes
     val result = ex.result?.takeIf { NationalMap.hasLayers(it) }
     val layer = state.mapLayer
-    val points: List<MapPoint> = remember(result, state.stations, layer) {
-        if (result == null) emptyList() else NationalMap.points(result, state.stations, layer)
+    // 0.13.0: colour maps of observed temperature and 24-hour rain, after quality control (ObservedField).
+    val tempField = remember(result, state.stations) { result?.let { ObservedField.temperature(it, state.stations) } }
+    val rainResult = state.rain.result
+    val rainField = remember(rainResult, state.stations) { rainResult?.let { ObservedField.rain24(it, state.stations) } }
+    val clean: CleanField? = when (layer) {
+        MapLayer.TEMP -> tempField
+        MapLayer.RAIN24 -> rainField
+        else -> null
+    }
+    val points: List<MapPoint> = remember(result, state.stations, layer, clean) {
+        when {
+            layer.continuous -> clean?.let { NationalMap.samplePoints(it.kept, layer) } ?: emptyList()
+            result == null -> emptyList()
+            else -> NationalMap.points(result, state.stations, layer)
+        }
     }
     Box(Modifier.fillMaxSize().background(p.bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -91,8 +108,11 @@ fun MapScreen(
             HeaderLattice()
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 run {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(MapLayer.CLOUD to UiText.LAYER_CLOUD, MapLayer.PRECIP to UiText.LAYER_PRECIP, MapLayer.THUNDER to UiText.LAYER_THUNDER)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            MapLayer.TEMP to MapText.LAYER_TEMP, MapLayer.RAIN24 to MapText.LAYER_RAIN24,
+                            MapLayer.CLOUD to UiText.LAYER_CLOUD, MapLayer.PRECIP to UiText.LAYER_PRECIP, MapLayer.THUNDER to UiText.LAYER_THUNDER,
+                        )
                             .forEach { (l, label) ->
                                 FilterChip(
                                     selected = l == layer,
@@ -117,7 +137,20 @@ fun MapScreen(
                         Text(UiText.progress(ex.progressDone, ex.progressTotal), color = p.inkDim, style = MaterialTheme.typography.labelSmall)
                     }
                 }
-                if (result == null) {
+                val rainMissing = layer == MapLayer.RAIN24 && rainField == null
+                if (rainMissing) run {
+                    OrsiCard(Modifier.padding(horizontal = 12.dp)) {
+                        if (state.rain.loading || !state.rain.error) {
+                            Text(MapText.RAIN_LOADING, color = p.ink, style = MaterialTheme.typography.bodyMedium)
+                            Spacer(Modifier.height(10.dp))
+                            LatticeLoading(progress = null)
+                        } else {
+                            Text(MapText.RAIN_ERROR, color = p.ink, style = MaterialTheme.typography.bodyLarge)
+                            Spacer(Modifier.height(12.dp))
+                            OutlinedButton(onClick = onReload) { Text(UiText.RETRY, color = p.ink) }
+                        }
+                    }
+                } else if (result == null && layer != MapLayer.RAIN24) {
                     if (!ex.loading && ex.error) run {
                         OrsiCard(Modifier.padding(horizontal = 12.dp)) {
                             Text(UiText.EXTREMES_ERROR, color = p.ink, style = MaterialTheme.typography.bodyLarge)
@@ -126,34 +159,65 @@ fun MapScreen(
                         }
                     }
                 } else {
-                    if (ex.error && !ex.loading) run {
+                    val failed = if (layer == MapLayer.RAIN24) state.rain.error && !state.rain.loading else ex.error && !ex.loading
+                    if (failed) run {
                         OrsiCard(Modifier.padding(horizontal = 12.dp)) {
                             Text(UiText.EXTREMES_REFRESH_FAILED, color = p.ink, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                     run {
                         OrsiCard(Modifier.padding(horizontal = 12.dp), padding = 8) {
-                            Text(
-                                UiText.activeOn(layer, NationalMap.activeCount(points), points.size),
-                                color = p.ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp),
-                            )
+                            val headline = when {
+                                layer == MapLayer.TEMP -> MapText.tempSummary(points.size, points.mapNotNull { it.value }.minOrNull(), points.mapNotNull { it.value }.maxOrNull())
+                                layer == MapLayer.RAIN24 -> if (points.none { (it.value ?: 0.0) > 0.0 }) MapText.NO_RAIN24
+                                    else MapText.rainSummary(points.count { (it.value ?: 0.0) > 0.0 }, points.size)
+                                else -> UiText.activeOn(layer, NationalMap.activeCount(points), points.size)
+                            }
+                            Text(headline, color = p.ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
+                            if (clean != null && clean.dropped.isNotEmpty()) {
+                                Text(MapText.dropped(clean.dropped.size), color = p.inkDim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp))
+                            }
                             Spacer(Modifier.height(8.dp))
                             ZoomMap(points, layer, onSelect)
                             Spacer(Modifier.height(8.dp))
-                            val names = UiText.levels(layer)
-                            Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                names.forEachIndexed { i, n -> LegendChip(layerColor(p, layer, i), n) }
+                            if (layer.continuous) {
+                                val ink = p.ink
+                                val stops = if (layer == MapLayer.TEMP) MapText.TEMP_LEGEND.map { it to MapText.tempLegend(it) }
+                                    else MapText.RAIN_LEGEND.map { it to MapText.rainLegend(it) }
+                                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    stops.forEach { (v, n) -> LegendChip(Color(fieldArgb(layer, v.toFloat(), ink) or (0xFF shl 24)), n) }
+                                }
+                            } else {
+                                val names = UiText.levels(layer)
+                                Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    names.forEachIndexed { i, n -> LegendChip(layerColor(p, layer, i), n) }
+                                }
                             }
                         }
                     }
                     run {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
-                            Text(UpdatedLabel.of(result.fetchedAtMillis, System.currentTimeMillis()), color = p.inkDim, style = MaterialTheme.typography.labelMedium)
-                            if (ex.offline) Text(UiText.OFFLINE, color = p.inkDim, style = MaterialTheme.typography.labelSmall)
-                            if (result.partial) Text(UiText.checked(result.checked, result.total), color = p.inkDim, style = MaterialTheme.typography.labelSmall)
+                            val now = System.currentTimeMillis()
+                            if (layer == MapLayer.RAIN24) {
+                                rainResult?.let { r ->
+                                    r.reportAtMillis?.let { Text(RainText.reportTime(it, now), color = p.inkDim, style = MaterialTheme.typography.labelMedium) }
+                                    Text(UpdatedLabel.of(r.fetchedAtMillis, now), color = p.inkDim, style = MaterialTheme.typography.labelSmall)
+                                }
+                                if (state.rain.offline) Text(UiText.OFFLINE, color = p.inkDim, style = MaterialTheme.typography.labelSmall)
+                            } else if (result != null) {
+                                Text(UpdatedLabel.of(result.fetchedAtMillis, now), color = p.inkDim, style = MaterialTheme.typography.labelMedium)
+                                if (ex.offline) Text(UiText.OFFLINE, color = p.inkDim, style = MaterialTheme.typography.labelSmall)
+                                if (result.partial) Text(UiText.checked(result.checked, result.total), color = p.inkDim, style = MaterialTheme.typography.labelSmall)
+                            }
                             Text(UiText.MAP_HINT, color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
-                            Text(UiText.MAP_SOURCE_NOTE, color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                when (layer) {
+                                    MapLayer.TEMP -> MapText.TEMP_NOTE
+                                    MapLayer.RAIN24 -> MapText.RAIN24_NOTE
+                                    else -> UiText.MAP_SOURCE_NOTE
+                                },
+                                color = p.inkFaint, style = MaterialTheme.typography.labelSmall,
+                            )
                         }
                     }
                 }
@@ -165,7 +229,9 @@ fun MapScreen(
 
 /** Map colour for a smooth field value 0..3, as ARGB; values near zero stay transparent. */
 fun fieldArgb(layer: MapLayer, v: Float, ink: Color): Int {
-    if (v.isNaN() || v < 0.45f) return 0
+    if (v.isNaN()) return 0
+    if (!layer.continuous && v < 0.45f) return 0
+    if (layer == MapLayer.RAIN24 && v < 0.1f) return 0
     fun lerp(a: Long, b: Long, t: Float): Int {
         val tt = t.coerceIn(0f, 1f)
         fun ch(c: Long, sh: Int) = ((c shr sh) and 0xFF).toInt()
@@ -188,6 +254,10 @@ fun fieldArgb(layer: MapLayer, v: Float, ink: Color): Int {
         // 0.10.1: orsi glass ramps (lapis -> lacquer for precipitation, amber -> lacquer for thunder).
         MapLayer.PRECIP -> (0xD0 shl 24) or ramp(listOf(0.45f to 0xB9D0F0L, 1f to 0x8DB4EAL, 1.7f to 0x24508FL, 2.3f to 0xD9962BL, 3f to 0xA8323AL))
         MapLayer.THUNDER -> (0xD0 shl 24) or ramp(listOf(0.45f to 0xF2C46BL, 1.5f to 0xD9962BL, 2.3f to 0xA8323AL, 3f to 0x6E1F2AL))
+        // 0.13.0: observed temperature in °C, lapis (cold) through pale paper to lacquer (hot).
+        MapLayer.TEMP -> (0xC0 shl 24) or ramp(listOf(-20f to 0x1B2F57L, -10f to 0x24508FL, 0f to 0xB9D0F0L, 10f to 0xEFE2B8L, 20f to 0xD9962BL, 30f to 0xA8323AL, 40f to 0x6E1F2AL))
+        // 0.13.0: observed 24-hour rain in mm, along the intensity bands (ناچیز 0–1, سبک 1–5, … سهمگین 50+).
+        MapLayer.RAIN24 -> (0xC8 shl 24) or ramp(listOf(0.1f to 0xCFE0F5L, 1f to 0x8DB4EAL, 5f to 0x24508FL, 10f to 0x1F7A5CL, 25f to 0xD9962BL, 50f to 0xA8323AL, 100f to 0x6E1F2AL))
     }
 }
 
@@ -307,7 +377,11 @@ private fun ZoomMap(points: List<MapPoint>, layer: MapLayer, onSelect: (Station)
                     val c = pt(m.station.lat!!, m.station.lon!!)
                     if (c.x in 0f..w && c.y in 0f..h) {
                         drawCircle(p.bg, radius = r + 1.dp.toPx(), center = c)
-                        drawCircle(if (m.level >= 1) dotColors[m.level.coerceIn(0, 3)] else p.inkFaint, radius = r, center = c)
+                        val dot = if (layer.continuous) {
+                            val argb = fieldArgb(layer, (m.value ?: 0.0).toFloat(), p.ink)
+                            if (argb == 0) p.inkFaint else Color(argb or (0xFF shl 24))
+                        } else if (m.level >= 1) dotColors[m.level.coerceIn(0, 3)] else p.inkFaint
+                        drawCircle(dot, radius = r, center = c)
                     }
                 }
             }

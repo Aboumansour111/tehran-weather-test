@@ -63,6 +63,9 @@ fun layerColor(p: Orsi, layer: MapLayer, level: Int): Color {
             else listOf(p.ink.copy(alpha = 0.14f), Pane.COBALT_LIGHT, Pane.COBALT, Pane.RED)
         MapLayer.THUNDER -> if (p.night) listOf(p.ink.copy(alpha = 0.14f), Color(0xFFF7DCA4), Pane.AMBER_LIGHT, Pane.RED_LIGHT)
             else listOf(p.ink.copy(alpha = 0.14f), Pane.AMBER_LIGHT, Pane.AMBER, Pane.RED)
+        // 0.13.0: the colour maps use their own value ramps (MapScreen.fieldArgb); levels fall back to the precipitation glass.
+        MapLayer.TEMP, MapLayer.RAIN24 -> if (p.night) listOf(p.ink.copy(alpha = 0.14f), Color(0xFFB9D0F0), Pane.COBALT_LIGHT, Pane.RED_LIGHT)
+            else listOf(p.ink.copy(alpha = 0.14f), Pane.COBALT_LIGHT, Pane.COBALT, Pane.RED)
     }
     return scale[level.coerceIn(0, 3)]
 }
