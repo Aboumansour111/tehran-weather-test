@@ -58,6 +58,8 @@ fun AboutScreen(onBack: () -> Unit) {
                 Text(UiText.APP_NAME, color = p.ink, style = MaterialTheme.typography.displaySmall)
                 Text(UiText.APP_TITLE, color = p.inkDim, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
                 Text("نسخه " + Digits.toPersian(BuildConfig.VERSION_NAME), color = p.inkDim, style = MaterialTheme.typography.bodyMedium)
+                // 0.14.0: debug builds only — the last ad events, to see on a real phone why no banner shows.
+                if (BuildConfig.DEBUG) Text(ir.tehranweather.test.ads.AdsDiag.summary(), color = p.inkFaint, style = MaterialTheme.typography.labelSmall)
             }
             OrsiCard(Modifier.padding(horizontal = 16.dp)) {
                 listOf(Credits.DATA_IRIMO, Credits.DATA_MODEL, Credits.DATA_AIR, Credits.BOUNDARIES, Credits.FONTS, Credits.DISCLAIMER).forEach {
