@@ -127,6 +127,12 @@ class ObservedRainTest {
         assertEquals("۰", RainText.amount(0.0))
         assertEquals("گزارش نشده", RainText.amount(null))
         assertEquals("۱۱۲٫۵ میلی‌متر", RainText.amount(112.5))
+        // 0.13.0: intensity word on the station rows of the 6- and 24-hour screens
+        assertNull(RainText.intensity(null))
+        assertNull(RainText.intensity(0.0))
+        assertEquals("ناچیز", RainText.intensity(0.4))
+        assertEquals("متوسط", RainText.intensity(6.0))
+        assertEquals("سهمگین", RainText.intensity(112.5))
         assertEquals("۴ میلی‌متر", RainText.amount(4.0))
         assertEquals("بیشینه ۴٫۵، مجموع ۹ میلی‌متر", RainText.provinceSummary(4.5, 9.0))
         assertEquals("زمان گزارش: ساعت ۱۹:۰۰", RainText.reportTime(1797521400000L, 1797521400000L + 60_000))

@@ -4,6 +4,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -190,7 +194,10 @@ private fun BoardLoading() {
     }
 }
 
-/** Province outlines with one dot per reporting station; a tap names the nearest dot under the map. */
+/**
+ * Province outlines with one dot per reporting station; a tap names the nearest dot under the map.
+ * 0.13.0: pinch or double-tap to zoom, drag to pan (like the national map); a reset button appears when zoomed.
+ */
 @Composable
 private fun PhenomenaMap(list: List<IrimoBoard.Phenomenon>, modifier: Modifier) {
     val p = LocalOrsi.current
@@ -199,49 +206,77 @@ private fun PhenomenaMap(list: List<IrimoBoard.Phenomenon>, modifier: Modifier) 
     var picked by remember(list) { mutableStateOf<IrimoBoard.Phenomenon?>(list.firstOrNull()) }
     val colors = IrimoBoard.Family.entries.associateWith { familyColor(it) }
     val pts = remember(list) { list.mapNotNull { ph -> val la = ph.obs.station.lat; val lo = ph.obs.station.lon; if (la == null || lo == null) null else ph to NationalMap.project(la, lo) } }
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    var box by remember { mutableStateOf(androidx.compose.ui.geometry.Size.Zero) }
+    fun clampOffset(o: Offset, sc: Float): Offset = Offset(o.x.coerceIn(box.width * (1 - sc), 0f), o.y.coerceIn(box.height * (1 - sc), 0f))
     OrsiCard(modifier, padding = 8) {
-        Canvas(
-            Modifier.fillMaxWidth().aspectRatio(NationalMap.aspect).semantics { contentDescription = BoardText.PHENOMENA }
-                .pointerInputTap(pts) { ph -> picked = ph },
-        ) {
-            val w = size.width
-            val h = size.height
-            provinces.forEach { pr ->
-                val path = Path()
-                pr.rings.forEach { r ->
-                    for (i in 0 until r.size / 2) {
-                        val (fx, fy) = NationalMap.project(r[2 * i + 1], r[2 * i])
-                        if (i == 0) path.moveTo(fx * w, fy * h) else path.lineTo(fx * w, fy * h)
+        Box(Modifier.fillMaxWidth()) {
+            Canvas(
+                Modifier.fillMaxWidth().aspectRatio(NationalMap.aspect).clip(RoundedCornerShape(12.dp))
+                    .semantics { contentDescription = BoardText.PHENOMENA }
+                    .onSizeChanged { box = androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) }
+                    .pointerInput(Unit) {
+                        detectTransformGestures { centroid, pan, zoom, _ ->
+                            val ns = (scale * zoom).coerceIn(1f, 6f)
+                            val k = ns / scale
+                            offset = clampOffset((offset - centroid) * k + centroid + pan, ns)
+                            scale = ns
+                        }
                     }
-                    path.close()
+                    .pointerInput(pts) {
+                        detectTapGestures(
+                            onDoubleTap = { t ->
+                                val ns = if (scale < 2.5f) scale * 2.5f else 1f
+                                val k = ns / scale
+                                offset = clampOffset((offset - t) * k + t, ns)
+                                scale = ns
+                            },
+                            onTap = { t ->
+                                val fx = (t.x - offset.x) / scale / size.width
+                                val fy = (t.y - offset.y) / scale / size.height
+                                val lim = 0.0025f / (scale * scale)
+                                pts.minByOrNull { (_, xy) -> (xy.first - fx) * (xy.first - fx) + (xy.second - fy) * (xy.second - fy) }
+                                    ?.takeIf { (_, xy) -> (xy.first - fx) * (xy.first - fx) + (xy.second - fy) * (xy.second - fy) < lim }
+                                    ?.let { picked = it.first }
+                            },
+                        )
+                    },
+            ) {
+                val w = size.width
+                val h = size.height
+                fun at(fx: Float, fy: Float) = Offset(fx * w * scale + offset.x, fy * h * scale + offset.y)
+                provinces.forEach { pr ->
+                    val path = Path()
+                    pr.rings.forEach { r ->
+                        for (i in 0 until r.size / 2) {
+                            val (fx, fy) = NationalMap.project(r[2 * i + 1], r[2 * i])
+                            val o = at(fx, fy)
+                            if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
+                        }
+                        path.close()
+                    }
+                    drawPath(path, p.track.copy(alpha = 0.08f))
+                    drawPath(path, p.inkFaint.copy(alpha = 0.5f), style = Stroke(width = 1f * scale.coerceAtMost(2f)))
                 }
-                drawPath(path, p.track.copy(alpha = 0.08f))
-                drawPath(path, p.inkFaint.copy(alpha = 0.5f), style = Stroke(width = 1f))
+                pts.forEach { (ph, xy) ->
+                    val c = colors.getValue(ph.kind.family)
+                    val o = at(xy.first, xy.second)
+                    drawCircle(p.card, radius = 7.dp.toPx(), center = o)
+                    drawCircle(c, radius = 5.dp.toPx(), center = o)
+                }
+                picked?.let { ph -> pts.firstOrNull { it.first == ph }?.let { (_, xy) -> drawCircle(p.ink, 9.dp.toPx(), at(xy.first, xy.second), style = Stroke(2.dp.toPx())) } }
             }
-            pts.forEach { (ph, xy) ->
-                val c = colors.getValue(ph.kind.family)
-                val o = Offset(xy.first * w, xy.second * h)
-                drawCircle(p.card, radius = 7.dp.toPx(), center = o)
-                drawCircle(c, radius = 5.dp.toPx(), center = o)
+            if (scale > 1.01f) {
+                OutlinedButton(
+                    onClick = { scale = 1f; offset = Offset.Zero },
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+                ) { Text(UiText.RESET_ZOOM, color = p.ink, style = MaterialTheme.typography.labelMedium) }
             }
-            picked?.let { ph -> pts.firstOrNull { it.first == ph }?.let { (_, xy) -> drawCircle(p.ink, 9.dp.toPx(), Offset(xy.first * w, xy.second * h), style = Stroke(2.dp.toPx())) } }
         }
         picked?.let { Text(it.kind.label + " · " + it.obs.station.nameFa, color = p.ink, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp)) }
     }
 }
-
-private fun Modifier.pointerInputTap(pts: List<Pair<IrimoBoard.Phenomenon, Pair<Float, Float>>>, onPick: (IrimoBoard.Phenomenon) -> Unit): Modifier =
-    this.then(
-        Modifier.pointerInput(pts) {
-            detectTapGestures { t ->
-                val fx = t.x / size.width
-                val fy = t.y / size.height
-                pts.minByOrNull { (_, xy) -> (xy.first - fx) * (xy.first - fx) + (xy.second - fy) * (xy.second - fy) }
-                    ?.takeIf { (_, xy) -> (xy.first - fx) * (xy.first - fx) + (xy.second - fy) * (xy.second - fy) < 0.0025f }
-                    ?.let { onPick(it.first) }
-            }
-        },
-    )
 
 /** «دمای استان‌ها»: provinces ranked by their warmest station, and every station's minimum and maximum. */
 @Composable

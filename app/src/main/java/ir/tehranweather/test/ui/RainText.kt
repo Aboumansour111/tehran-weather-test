@@ -42,6 +42,9 @@ object RainText {
     fun note(period: RainPeriod): String = if (period == RainPeriod.H6) NOTE_6H else NOTE_24H
 
     /** "۱۲٫۴ میلی‌متر"; zero is a bare "۰"; null is «گزارش نشده». */
+    /** 0.13.0: intensity word under a station's amount (only when it rained); the same words as the city rain list. */
+    fun intensity(mm: Double?): String? = mm?.takeIf { !it.isNaN() && it > 0.0 }?.let { ir.tehranweather.test.data.RainIntensity.label(it) }
+
     fun amount(mm: Double?): String = when {
         mm == null -> NOT_REPORTED
         mm == 0.0 -> Digits.toPersian("0")

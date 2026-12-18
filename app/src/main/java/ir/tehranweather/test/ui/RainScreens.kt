@@ -192,13 +192,14 @@ private fun ProvinceSection(g: RainProvince, open: Boolean, countryMax: Double, 
 private fun RainRow(s: RainStation, countryMax: Double, showDivider: Boolean, onSelect: (Station) -> Unit) {
     val p = LocalOrsi.current
     val label = RainText.amount(s.mm)
+    val word = RainText.intensity(s.mm)
     Column(Modifier.fillMaxWidth()) {
         if (showDivider) Box(Modifier.fillMaxWidth().height(1.dp).background(p.hairline))
         Row(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .clickable { onSelect(s.station) }
-                .semantics(mergeDescendants = true) { contentDescription = s.station.nameFa + "، " + label }
+                .semantics(mergeDescendants = true) { contentDescription = s.station.nameFa + "، " + label + (word?.let { "، $it" } ?: "") }
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -214,15 +215,18 @@ private fun RainRow(s: RainStation, countryMax: Double, showDivider: Boolean, on
             }
             Spacer(Modifier.width(12.dp))
             // fixed-width amount column so every bar track has the same length (screenshot review 0.11.0)
-            Text(
-                label,
-                modifier = Modifier.width(104.dp),
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                color = if (s.mm == null) p.inkDim else p.ink,
-                style = if (s.mm == null) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall,
-                fontWeight = if (s.mm != null && s.mm > 0) FontWeight.Bold else FontWeight.Normal,
-            )
+            Column(Modifier.width(104.dp), horizontalAlignment = Alignment.End) {
+                Text(
+                    label,
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    color = if (s.mm == null) p.inkDim else p.ink,
+                    style = if (s.mm == null) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall,
+                    fontWeight = if (s.mm != null && s.mm > 0) FontWeight.Bold else FontWeight.Normal,
+                )
+                // 0.13.0: intensity word (ناچیز … سهمگین) under the amount
+                if (word != null) Text(word, color = p.inkDim, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
         }
     }
 }
